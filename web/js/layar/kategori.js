@@ -208,7 +208,13 @@
     srchWire(); stripWire();
     if ($('mapCal')) $('mapCal').onclick = openCal;
     $('katInfo').onclick = function () { if (KM.only) { KM.only = null; draw(); stripDraw(); toast('Semua kategori tampil'); } };
-    $('katLay').onclick = function () { HA.pickMaster('LAPISAN: PILIH MASTER', function (m) { HA.isiData(m, null, { mode: 'lihat' }); }); };
+    $('katLay').onclick = function () {
+      HA.pickMaster('LAPISAN: PILIH MASTER', function (m) {
+        HA.openSheet('<div class="grab"></div><div class="st">LAPISAN \u00B7 ' + esc(m.name) + '</div><div class="muted" style="margin:4px 0 10px">Pilih tampilan peta master</div><div class="row"><button class="btn pri" id="lpV" style="flex:1;height:50px">Varietas</button><button class="btn pri" id="lp25" style="flex:1;height:50px">2.5D</button></div>');
+        $('lpV').onclick = function () { HA.closeSheet(); HA.isiData(m, null, { mode: 'lihat' }); };
+        $('lp25').onclick = function () { HA.closeSheet(); if (HA.dua5d) HA.dua5d(m); };
+      });
+    };
     $('katSeg').onclick = function (e) {
       var r = e.target.getAttribute && e.target.getAttribute('data-r'); if (r === null || r === undefined) return;
       KM.range = r === '1'; KM.all = r === '2'; syncUi(); draw();

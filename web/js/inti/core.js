@@ -247,6 +247,7 @@
 
   // Tombol back Android (dipanggil dari MainActivity): true = sudah ditangani di halaman.
   window.hzBack = function () {
+    if (HA.d5Back && HA.d5Back()) return true;
     if (HA.klBack && HA.klBack()) return true;
     if (HA.layBack && HA.layBack()) return true;
     if (HA.idBack && HA.idBack()) return true;
