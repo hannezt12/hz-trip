@@ -1,5 +1,5 @@
-/* HZ Trip - Laman 2.5D (v0.27.37): diorama kartun pastel di kanvas. Warna blok menurut umur tanam, bendera kategori,
-   papan tanda titik (tambah/ubah/hapus), pohon di lahan kosong, jalan/drainase/danau melebar, Kirim PNG.
+/* HZ Trip - Laman 2.5D (v0.27.40): diorama kartun pastel di kanvas. Warna blok menurut umur tanam, bendera kategori,
+   papan tanda titik (tambah/ubah/hapus), jalan outline, lereng/semak/pohon di sisi lebung, jalan bantu dan drainase cekung, arah pandang, Kirim PNG.
    Satu rutin gambar (paint) dipakai layar dan PNG supaya hasilnya sama persis. */
 (function () {
   'use strict';
@@ -107,45 +107,116 @@
     var LK = (HA.lakesList ? HA.lakesList() : []).map(function (l) { var q = (l.pts || []).map(toXY); return { q: q, nm: l.name || '', rv: l.kind === 'river' }; }).filter(function (l) { return l.q.length > 2; });
     LK.forEach(function (l) { l.x0 = 1e18; l.x1 = -1e18; l.y0 = 1e18; l.y1 = -1e18; l.q.forEach(function (p) { l.x0 = Math.min(l.x0, p[0]); l.x1 = Math.max(l.x1, p[0]); l.y0 = Math.min(l.y0, p[1]); l.y1 = Math.max(l.y1, p[1]); }); });
     var LN = []; (HA.linesList ? HA.linesList() : []).forEach(function (ln) { var q = (ln.pts || []).map(toXY); if (q.length > 1 && q.some(function (p) { return p[0] > BX0 - 80 && p[0] < BX1 + 80 && p[1] > BY0 - 80 && p[1] < BY1 + 80; })) LN.push({ q: q, t: ln.type, w: +ln.w || 2 }); });
+    var MX0 = BX0, MX1 = BX1, MY0 = BY0, MY1 = BY1; // batas master (blok saja)
     // danau/sungai dekat blok ikut masuk batas laman (dalam 300 m)
     LK = LK.filter(function (l) { return l.x1 > BX0 - 300 && l.x0 < BX1 + 300 && l.y1 > BY0 - 300 && l.y0 < BY1 + 300; });
     LK.forEach(function (l) { BX0 = Math.min(BX0, l.x0); BX1 = Math.max(BX1, l.x1); BY0 = Math.min(BY0, l.y0); BY1 = Math.max(BY1, l.y1); });
-    // ---- pohon di lahan kosong (tetap, dihitung sekali) ----
-    var TR = [], SB = [], ITM = [];
-    (function () {
-      var M = 120, X0 = BX0 - M, X1 = BX1 + M, Y0 = BY0 - M, Y1 = BY1 + M, sp = Math.max(9, Math.sqrt((X1 - X0) * (Y1 - Y0) / 50000)), CS = 60, cells = {}, i, x, y;
-      G.forEach(function (g, gi) { for (var cx = Math.floor(g.x0 / CS); cx <= Math.floor(g.x1 / CS); cx++) for (var cy = Math.floor(g.y0 / CS); cy <= Math.floor(g.y1 / CS); cy++) { var k = cx + '_' + cy; (cells[k] || (cells[k] = [])).push(gi); } });
-      function inBlock(px, py) { var a = cells[Math.floor(px / CS) + '_' + Math.floor(py / CS)]; if (!a) return false; for (var j = 0; j < a.length; j++) { var g = G[a[j]]; if (px >= g.x0 && px <= g.x1 && py >= g.y0 && py <= g.y1 && inPoly(px, py, g.q)) return true; } return false; }
-      function inLake(px, py, pad) { pad = pad || 0; for (var j = 0; j < LK.length; j++) { var L0 = LK[j]; if (px < L0.x0 - pad || px > L0.x1 + pad || py < L0.y0 - pad || py > L0.y1 + pad) continue; if (inPoly(px, py, L0.q)) return true; if (pad && edgeDist(px, py, L0.q) < pad) return true; } return false; }
-      for (x = X0; x < X1; x += sp) for (y = Y0; y < Y1; y += sp) {
-        var px = x + (hash(x, y) - .5) * sp * .9, py = y + (hash(y, x) - .5) * sp * .9, nz = vnoise(px / 70, py / 70) * .7 + vnoise(px / 23, py / 23) * .3;
-        if (nz < .5 + hash(px, py) * .12) continue; if (inBlock(px, py) || inLake(px, py, 40)) continue;
-        TR.push({ x: px, y: py, r: 3.5 + hash(py, px) * 3, v: Math.floor(hash(px + 1, py + 3) * 3), o: hash(px, py + 9) });
-      }
-      TR.sort(function (a, b) { return a.o - b.o; });
-      // semak rawa di sekitar danau dan sungai
-      var cnt = 0;
-      LK.forEach(function (l) {
-        var q = l.q, bw = 32, i2, k2;
-        for (i2 = 0; i2 < q.length && cnt < 9000; i2++) {
-          var a = q[i2], b2 = q[(i2 + 1) % q.length], len = Math.hypot(b2[0] - a[0], b2[1] - a[1]) || 1, nx = -(b2[1] - a[1]) / len, ny = (b2[0] - a[0]) / len, st = Math.max(1, Math.floor(len / 4));
-          for (k2 = 0; k2 < st && cnt < 9000; k2++) {
-            var u = (k2 + hash(i2, k2)) / st, bxp = a[0] + (b2[0] - a[0]) * u, byp = a[1] + (b2[1] - a[1]) * u, off = (3 + hash(k2, i2) * bw * 1.05) * (inPoly(bxp + nx, byp + ny, q) ? -1 : 1), sx2 = bxp + nx * off, sy2 = byp + ny * off;
-            if (vnoise(sx2 / 25, sy2 / 25) < (l.rv ? .38 : .5)) continue; if (inLake(sx2, sy2, 0) || inBlock(sx2, sy2)) continue;
-            SB.push({ x: sx2, y: sy2, r: 2.6 + hash(sy2, sx2) * 2.8, v: Math.floor(hash(sx2, 3) * 3), o: hash(sx2, sy2) }); cnt++;
-          }
+    // ---- indeks blok dan lebung ----
+    var CSZ = 60, cells = {};
+    G.forEach(function (g, gi) { for (var cx = Math.floor(g.x0 / CSZ); cx <= Math.floor(g.x1 / CSZ); cx++) for (var cy = Math.floor(g.y0 / CSZ); cy <= Math.floor(g.y1 / CSZ); cy++) { var k = cx + '_' + cy; (cells[k] || (cells[k] = [])).push(gi); } });
+    function blockAt(px, py) { var a = cells[Math.floor(px / CSZ) + '_' + Math.floor(py / CSZ)]; if (!a) return -1; for (var j = 0; j < a.length; j++) { var g = G[a[j]]; if (px >= g.x0 && px <= g.x1 && py >= g.y0 && py <= g.y1 && inPoly(px, py, g.q)) return a[j]; } return -1; }
+    function lakeAt(px, py) { for (var j = 0; j < LK.length; j++) { var L0 = LK[j]; if (px < L0.x0 || px > L0.x1 || py < L0.y0 || py > L0.y1) continue; if (inPoly(px, py, L0.q)) return j; } return -1; }
+    function lakeNear(px, py, pad) { for (var j = 0; j < LK.length; j++) { var L0 = LK[j]; if (px < L0.x0 - pad || px > L0.x1 + pad || py < L0.y0 - pad || py > L0.y1 + pad) continue; if (inPoly(px, py, L0.q) || edgeDist(px, py, L0.q) < pad) return true; } return false; }
+    // titik-titik untuk "Pas layar" (kotak tiap blok dan lebung)
+    var FITP = []; G.forEach(function (g) { FITP.push([g.x0, g.y0], [g.x1, g.y0], [g.x0, g.y1], [g.x1, g.y1]); }); LK.forEach(function (l) { FITP.push([l.x0, l.y0], [l.x1, l.y0], [l.x0, l.y1], [l.x1, l.y1]); });
+    // ---- garis (jalan bantu, drainase): bagian di dalam blok menempel di blok (cekung), selebihnya di tanah ----
+    var LNG = [];
+    LN.forEach(function (ln) {
+      var q = ln.q, wm = ln.t === 'drain' ? Math.max(2.4, ln.w * 2.2) : (ln.w >= 6 ? ln.w : Math.max(3, ln.w * 2)), run = null, i, k, a, b, len, nn, p0, p1, gi;
+      function flush() { if (run && run.pts.length > 1) { run.x0 = 1e18; run.x1 = -1e18; run.y0 = 1e18; run.y1 = -1e18; run.pts.forEach(function (p) { run.x0 = Math.min(run.x0, p[0]); run.x1 = Math.max(run.x1, p[0]); run.y0 = Math.min(run.y0, p[1]); run.y1 = Math.max(run.y1, p[1]); }); if (run.gi >= 0) (G[run.gi].ln || (G[run.gi].ln = [])).push(run); else LNG.push(run); } run = null; }
+      for (i = 0; i + 1 < q.length; i++) {
+        a = q[i]; b = q[i + 1]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); nn = Math.max(1, Math.ceil(len / 10));
+        for (k = 0; k < nn; k++) {
+          p0 = [a[0] + (b[0] - a[0]) * k / nn, a[1] + (b[1] - a[1]) * k / nn]; p1 = [a[0] + (b[0] - a[0]) * (k + 1) / nn, a[1] + (b[1] - a[1]) * (k + 1) / nn];
+          gi = blockAt((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2);
+          if (!run || run.gi !== gi) { flush(); run = { t: ln.t, wm: wm, gi: gi, pts: [p0] }; }
+          run.pts.push(p1);
         }
-      });
-      SB.sort(function (a, b) { return a.o - b.o; });
-      TR.forEach(function (t) { t.b = 0; ITM.push(t); }); SB.forEach(function (t) { t.b = 1; ITM.push(t); }); ITM.sort(function (a, b) { return a.y - b.y; });
+      }
+      flush();
+    });
+    // ---- lebung: semak 2-3 m, lereng = sisa tanah sampai jalan blok (6 m), jalan di celah antar lebung (<= 15 m) ----
+    var SL = [], ROADL = [], ITM = [], SBN = 0;
+    function smoothRun(pts) { var r, i, o; for (r = 0; r < 2; r++) { o = pts.map(function (p) { return p.slice(); }); for (i = 1; i + 1 < pts.length; i++) { o[i][0] = (pts[i - 1][0] + pts[i][0] + pts[i + 1][0]) / 3; o[i][1] = (pts[i - 1][1] + pts[i][1] + pts[i + 1][1]) / 3; } pts = o; } return pts; }
+    LK.forEach(function (l) {
+      var q = l.q, n = q.length, per = 0, i, k, S = [], a, b, len, st;
+      for (i = 0; i < n; i++) per += Math.hypot(q[(i + 1) % n][0] - q[i][0], q[(i + 1) % n][1] - q[i][1]);
+      var step = Math.max(4, Math.min(14, per / 1400));
+      for (i = 0; i < n; i++) { a = q[i]; b = q[(i + 1) % n]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); st = Math.max(1, Math.round(len / step)); for (k = 0; k < st; k++) S.push({ x: a[0] + (b[0] - a[0]) * k / st, y: a[1] + (b[1] - a[1]) * k / st }); }
+      var m = S.length; if (m < 3) return;
+      var raw = [], rd = [];
+      for (i = 0; i < m; i++) {
+        var pa = S[(i + m - 1) % m], pb = S[(i + 1) % m], tx = pb.x - pa.x, ty = pb.y - pa.y, tl = Math.hypot(tx, ty) || 1, nx = ty / tl, ny = -tx / tl, hit = 0, kind = 0, d, hx, hy, lim = 1e9, road = 0, g;
+        if (inPoly(S[i].x + nx * 1.5, S[i].y + ny * 1.5, q)) { nx = -nx; ny = -ny; }
+        S[i].nx = nx; S[i].ny = ny; S[i].tx = tx / tl; S[i].ty = ty / tl;
+        for (d = 1.5; d <= 60; d += 2) { hx = S[i].x + nx * d; hy = S[i].y + ny * d; if (blockAt(hx, hy) >= 0) { kind = 1; hit = d; break; } if (lakeAt(hx, hy) >= 0) { kind = 2; hit = d; break; } }
+        g = hit - 1;
+        if (kind === 1 && g <= 50) lim = Math.max(0, g - 6);
+        else if (kind === 2 && g <= 50) { if (g <= 15) { lim = Math.max(0, (g - 6) / 2); road = g; } else lim = Math.max(0, g / 2 - .5); }
+        raw.push(lim >= 1e8 ? 13 : lim); rd.push(road);
+      }
+      for (i = 0; i < m; i++) { var s2 = 0, j2; for (j2 = -3; j2 <= 3; j2++) s2 += raw[(i + j2 + m) % m]; S[i].o = Math.min(raw[i], s2 / 7); if (S[i].o < .6) S[i].o = 0; S[i].sm = Math.min(2.8, S[i].o); }
+      // jalan di celah antar lebung
+      var run = null, sg = 0;
+      for (i = 0; i <= m; i++) {
+        var ii = i % m;
+        if (i < m && rd[ii]) { var s3 = S[ii]; if (!run) { run = { pts: [], g: 0 }; } run.pts.push([s3.x + s3.nx * rd[ii] / 2, s3.y + s3.ny * rd[ii] / 2]); run.g += rd[ii]; }
+        else if (run) { if (run.pts.length > 1) { var pp = smoothRun(run.pts), rr = { pts: pp, w: Math.max(3, Math.min(6, run.g / run.pts.length - 2)), x0: 1e18, x1: -1e18, y0: 1e18, y1: -1e18 }; pp.forEach(function (p) { rr.x0 = Math.min(rr.x0, p[0]); rr.x1 = Math.max(rr.x1, p[0]); rr.y0 = Math.min(rr.y0, p[1]); rr.y1 = Math.max(rr.y1, p[1]); }); ROADL.push(rr); } run = null; }
+      }
+      SL.push({ l: l, S: S });
+      // semak (di tepi) dan pohon (di lereng) hanya di sisi lebung
+      for (i = 0; i < m; i++) {
+        var s4 = S[i], o = s4.o, v = vnoise(s4.x / 25, s4.y / 25), bx, by;
+        if (SBN < 9000 && o > .8 && v > (l.rv ? .34 : .44)) {
+          var dd = .6 + hash(i, s4.x) * Math.max(.2, Math.min(2.6, o - .8)), jt = (hash(s4.y, i) - .5) * step; bx = s4.x + s4.nx * dd + s4.tx * jt; by = s4.y + s4.ny * dd + s4.ty * jt;
+          if (lakeAt(bx, by) < 0 && blockAt(bx, by) < 0) { ITM.push({ x: bx, y: by, r: 2 + hash(by, bx) * 2.2, v: Math.floor(hash(bx, 3) * 3), o: hash(bx, by), b: 1 }); SBN++; }
+          if (v > .66 && o > 1.6) { bx = s4.x + s4.nx * (dd * .6 + .3) - s4.tx * jt; by = s4.y + s4.ny * (dd * .6 + .3) - s4.ty * jt; if (lakeAt(bx, by) < 0 && blockAt(bx, by) < 0) { ITM.push({ x: bx, y: by, r: 1.8 + hash(bx, by) * 1.6, v: Math.floor(hash(by, 5) * 3), o: hash(by, bx), b: 1 }); SBN++; } }
+        }
+        if (SBN < 9000 && o - s4.sm >= 5 && hash(i, s4.y) < (v > .5 ? .22 : .08)) {
+          var dt = s4.sm + 2 + hash(s4.x, i) * (o - s4.sm - 4); bx = s4.x + s4.nx * dt; by = s4.y + s4.ny * dt;
+          if (lakeAt(bx, by) < 0 && blockAt(bx, by) < 0) { ITM.push({ x: bx, y: by, r: 3.2 + hash(bx, by) * 2.6, v: Math.floor(hash(by, 7) * 3), o: hash(by, bx), b: 0 }); SBN++; }
+        }
+      }
+    });
+    // ---- di luar master: semak ringan dan blok kebun sebelah (hanya ilustrasi) ----
+    var DB = [];
+    (function () {
+      var DC = 40, M2 = 640, gx0 = MX0 - M2, gy0 = MY0 - M2, gw = Math.ceil((MX1 - MX0 + 2 * M2) / DC) + 1, gh = Math.ceil((MY1 - MY0 + 2 * M2) / DC) + 1, i, j, D;
+      if (gw * gh > 450000 || !G.length) return;
+      D = new Float32Array(gw * gh); for (i = 0; i < D.length; i++) D[i] = 1e9;
+      G.forEach(function (g) { var r = g.q, k, a, b, len, st, t, cx, cy; for (k = 0; k < r.length; k++) { a = r[k]; b = r[(k + 1) % r.length]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); st = Math.max(1, Math.ceil(len / 20)); for (t = 0; t < st; t++) { cx = Math.floor((a[0] + (b[0] - a[0]) * t / st - gx0) / DC); cy = Math.floor((a[1] + (b[1] - a[1]) * t / st - gy0) / DC); if (cx >= 0 && cy >= 0 && cx < gw && cy < gh) D[cy * gw + cx] = 0; } } });
+      function at(x, y) { return D[y * gw + x]; }
+      for (j = 0; j < gh; j++) for (i = 0; i < gw; i++) { var v = at(i, j); if (i > 0) v = Math.min(v, at(i - 1, j) + 1); if (j > 0) { v = Math.min(v, at(i, j - 1) + 1); if (i > 0) v = Math.min(v, at(i - 1, j - 1) + 1.414); if (i < gw - 1) v = Math.min(v, at(i + 1, j - 1) + 1.414); } D[j * gw + i] = v; }
+      for (j = gh - 1; j >= 0; j--) for (i = gw - 1; i >= 0; i--) { var w2 = at(i, j); if (i < gw - 1) w2 = Math.min(w2, at(i + 1, j) + 1); if (j < gh - 1) { w2 = Math.min(w2, at(i, j + 1) + 1); if (i < gw - 1) w2 = Math.min(w2, at(i + 1, j + 1) + 1.414); if (i > 0) w2 = Math.min(w2, at(i - 1, j + 1) + 1.414); } D[j * gw + i] = w2; }
+      function dm(px, py) { var cx = Math.floor((px - gx0) / DC), cy = Math.floor((py - gy0) / DC); if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) return 9999; return D[cy * gw + cx] * DC; }
+      // sumbu utama kebun menentukan arah petak ilustrasi
+      var mxm = 0, mym = 0, sxx = 0, syy = 0, sxy = 0;
+      G.forEach(function (g) { mxm += g.cx; mym += (g.y0 + g.y1) / 2; }); mxm /= G.length; mym /= G.length;
+      G.forEach(function (g) { var dx = g.cx - mxm, dy = (g.y0 + g.y1) / 2 - mym; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+      var al = G.length > 3 ? .5 * Math.atan2(2 * sxy, sxx - syy) : 0, ca = Math.cos(al), sa = Math.sin(al), TW = 180, TH = 300, u0 = 1e18, u1 = -1e18, v0 = 1e18, v1 = -1e18, cn = [[MX0 - 540, MY0 - 540], [MX1 + 540, MY0 - 540], [MX0 - 540, MY1 + 540], [MX1 + 540, MY1 + 540]];
+      cn.forEach(function (p) { var u = (p[0] - mxm) * ca + (p[1] - mym) * sa, v = -(p[0] - mxm) * sa + (p[1] - mym) * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); });
+      var cols = ['#DDDDB6', '#D4DCAA', '#E1D8B2', '#D0DAB2', '#DBD9AE'], ti, tj, occ = {};
+      for (ti = Math.floor(u0 / TW); ti <= Math.ceil(u1 / TW) && DB.length < 420; ti++) for (tj = Math.floor(v0 / TH); tj <= Math.ceil(v1 / TH) && DB.length < 420; tj++) {
+        if (hash(ti * 1.7 + 3, tj * 2.3 + 5) > .64) continue;
+        var uc = (ti + .5) * TW + (hash(ti, tj) - .5) * 24, vc = (tj + .5) * TH + (hash(tj, ti) - .5) * 24, hw = (TW - 22) / 2 * (.8 + .2 * hash(ti + 9, tj)), hh2 = (TH - 22) / 2 * (.8 + .2 * hash(ti, tj + 9)), co = [[-hw, -hh2], [hw, -hh2], [hw, hh2], [-hw, hh2]], q2 = [], ok = true, k;
+        for (k = 0; k < 4; k++) { var uu = uc + co[k][0], vv = vc + co[k][1]; q2.push([mxm + uu * ca - vv * sa, mym + uu * sa + vv * ca]); }
+        var wc = [mxm + uc * ca - vc * sa, mym + uc * sa + vc * ca], dc = dm(wc[0], wc[1]);
+        if (dc < 150 || dc > 560) continue;
+        for (k = 0; k < 4 && ok; k++) { if (dm(q2[k][0], q2[k][1]) < 110 || lakeNear(q2[k][0], q2[k][1], 30)) ok = false; }
+        if (!ok || lakeNear(wc[0], wc[1], 30) || blockAt(wc[0], wc[1]) >= 0) continue;
+        var x0 = 1e18, x1 = -1e18, y0 = 1e18, y1 = -1e18; q2.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+        var db = { dec: true, q: q2, x0: x0, x1: x1, y0: y0, y1: y1, cx: (x0 + x1) / 2, col: cols[Math.floor(hash(ti, tj + 4) * cols.length)], rows: false, h: 1.4, dir: 0, nm: '', ar: '', fl: [] };
+        db.rq = roundRing(q2, 14); DB.push(db);
+        for (var ox = Math.floor(x0 / 24); ox <= Math.floor(x1 / 24); ox++) for (var oy = Math.floor(y0 / 24); oy <= Math.floor(y1 / 24); oy++) if (inPoly(ox * 24 + 12, oy * 24 + 12, q2)) occ[ox + '_' + oy] = 1;
+      }
+      var cntB = 0, gx, gy;
+      for (gx = MX0 - 520; gx < MX1 + 520 && cntB < 2200; gx += 20) for (gy = MY0 - 520; gy < MY1 + 520 && cntB < 2200; gy += 20) {
+        var px = gx + (hash(gx, gy) - .5) * 18, py = gy + (hash(gy, gx) - .5) * 18, dd2 = dm(px, py);
+        if (dd2 < 95 || dd2 > 540) continue; if (vnoise(px / 40, py / 40) < .6 || hash(px, py + 2) > .55) continue;
+        if (occ[Math.floor(px / 24) + '_' + Math.floor(py / 24)] || lakeNear(px, py, 36) || blockAt(px, py) >= 0) continue;
+        ITM.push({ x: px, y: py, r: 2.4 + hash(py, px) * 2.2, v: Math.floor(hash(px, 4) * 3), o: hash(px, py + 6), b: 2 }); cntB++;
+      }
     })();
-    // ---- papan tanda titik ----
-    function signs() {
-      var out = [], bb = [BX0 - 150, BX1 + 150, BY0 - 150, BY1 + 150];
-      HA.tandaData().items.forEach(function (it) { if (it.t !== 'pt' || !it.name) return; var p = toXY(it.pts[0]); if (p[0] < bb[0] || p[0] > bb[1] || p[1] < bb[2] || p[1] > bb[3]) return; var ci = HA.tandaCatInfo(it); out.push({ it: it, x: p[0], y: p[1], nm: String(it.name).slice(0, 8), col: ci.nocat ? '#bdb59d' : ci.col }); });
-      return out;
-    }
-    var SG = signs();
     // ---- papan tanda titik ----
     function signs() {
       var out = [], bb = [BX0 - 150, BX1 + 150, BY0 - 150, BY1 + 150];
@@ -156,30 +227,43 @@
     // ---- elemen ----
     var el = document.createElement('div'); el.id = 'd5Ed'; el.className = 'd5Ed';
     el.innerHTML = '<div class="d5h"><b class="d5t">2.5D · ' + esc(m.name) + '</b><button class="ib d5x" id="d5Bk" aria-label="Tutup"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-      '<div class="d5c" id="d5C"><canvas id="d5Cv"></canvas><div class="d5hint" id="d5Hint" style="display:none">Ketuk peta untuk menaruh papan</div></div>' +
+      '<div class="d5c" id="d5C"><canvas id="d5Cv"></canvas><button class="d5cmp" id="d5Cmp" aria-label="Arah pandang"><svg width="34" height="34" viewBox="0 0 34 34"><g id="d5CmpA"><circle cx="17" cy="17" r="15" fill="#FFF8E6" stroke="#7A5C3C" stroke-width="1.6"/><path d="M17 5l5 12h-10z" fill="#C2574B"/><path d="M17 29l-5-12h10z" fill="#B9B08F"/><text x="17" y="15.6" text-anchor="middle" font-size="7" font-weight="700" fill="#fff" font-family="sans-serif">U</text></g></svg><span id="d5CmpT">Selatan</span></button><div class="d5hint" id="d5Hint" style="display:none">Ketuk peta untuk menaruh papan</div></div>' +
       '<div class="d5b"><button class="btn" id="d5Add">+ Papan</button><button class="btn" id="d5Tilt">Tegak</button><button class="btn" id="d5Fit">Pas layar</button><button class="btn pri" id="d5Send">Kirim PNG</button></div>' +
       '<div class="d5q" id="d5Q" style="display:none"></div>';
     document.body.appendChild(el);
     var $e = function (id) { return el.querySelector('#' + id); }, cv = $e('d5Cv'), C = $e('d5C'), ctx = cv.getContext('2d'), DPR = window.devicePixelRatio || 1;
-    var t0 = S.settings && S.settings.d5tilt, V = { s: 1, cx: 0, cy: 0, f: 1, phi: t0 === true ? 35 : (+t0 === 35 || +t0 === 55 ? +t0 : 0) };
-    var addMode = false, fast = false, fastT = 0, raf = 0, FK = 2.1;
-    // ---------- kamera perspektif ----------
-    function cam(W, H, s, phi, cx, cy) {
-      var ph = phi * Math.PI / 180, sp = Math.sin(ph), cp = Math.cos(ph), F = FK * Math.max(W, H) / s, px0 = W / 2, py0 = H * .56;
+    var t0 = S.settings && S.settings.d5tilt, r0 = S.settings && +S.settings.d5rot, V = { s: 1, cx: 0, cy: 0, f: 1, phi: t0 === true ? 35 : (+t0 === 35 || +t0 === 55 ? +t0 : 0), rot: (r0 === 45 || r0 === -45) ? r0 : 0 };
+    var addMode = false, fast = false, fastT = 0, raf = 0, FK = 1.7, ROAD = '#E7D5AE', ALL = G.concat(DB), sortRot = null;
+    // ---------- kamera perspektif (rot = arah pandang: 0 selatan, 45 barat daya, -45 tenggara) ----------
+    function cam(W, H, s, phi, cx, cy, rot) {
+      var ph = phi * Math.PI / 180, sp = Math.sin(ph), cp = Math.cos(ph), th = (rot || 0) * Math.PI / 180, cr = Math.cos(th), sr = Math.sin(th), F = FK * Math.max(W, H) / s, px0 = W / 2, py0 = H * .56;
       return {
         sp: sp, cp: cp, F: F, px0: px0, py0: py0,
-        P: function (x, y, h) { var u = x - cx, d = cy - y, v = d * cp + h * sp, z = d * sp - h * cp, den = F + z; if (den < F * .15) den = F * .15; var f = F / den; return [px0 + s * u * f, py0 - s * v * f, f]; },
-        U: function (sx, sy) { var mm = (py0 - sy) / s, den = F * cp - mm * sp; if (den <= F * .03) return null; var d = mm * F / den, f = F / (F + d * sp); return [cx + (sx - px0) / (s * f), cy - d]; }
+        P: function (x, y, h) { var dx = x - cx, dy = y - cy, u = dx * cr + dy * sr, d = dx * sr - dy * cr, v = d * cp + h * sp, z = d * sp - h * cp, den = F + z; if (den < F * .15) den = F * .15; var f = F / den; return [px0 + s * u * f, py0 - s * v * f, f]; },
+        U: function (sx, sy) { var mm = (py0 - sy) / s, den = F * cp - mm * sp; if (den <= F * .03) return null; var d = mm * F / den, f = F / (F + d * sp), u = (sx - px0) / (s * f); return [cx + u * cr + d * sr, cy + u * sr - d * cr]; }
       };
     }
-    function curCam() { return cam(C.clientWidth, C.clientHeight, V.s, V.phi, V.cx, V.cy); }
-    function fit() { var w = C.clientWidth, h = C.clientHeight, cp = Math.cos(V.phi * Math.PI / 180), s = Math.min((w - 16) / Math.max(1, BX1 - BX0), (h - 16) / Math.max(1, (BY1 - BY0) * cp)); if (V.phi > 0) s *= V.phi > 40 ? .7 : .8; V.f = s; V.s = s; V.cx = (BX0 + BX1) / 2; V.cy = (BY0 + BY1) / 2; }
-    function clampV() { var mx = (BX1 - BX0) * .25, my = (BY1 - BY0) * .25; V.cx = Math.max(BX0 - mx, Math.min(BX1 + mx, V.cx)); V.cy = Math.max(BY0 - my, Math.min(BY1 + my, V.cy)); }
+    function curCam() { return cam(C.clientWidth, C.clientHeight, V.s, V.phi, V.cx, V.cy, V.rot); }
+    function fit() {
+      var w = C.clientWidth, h = C.clientHeight, cp = Math.cos(V.phi * Math.PI / 180), th = V.rot * Math.PI / 180, cr = Math.cos(th), sr = Math.sin(th), bcx = (BX0 + BX1) / 2, bcy = (BY0 + BY1) / 2, u0 = 1e18, u1 = -1e18, d0 = 1e18, d1 = -1e18;
+      FITP.forEach(function (p) { var dx = p[0] - bcx, dy = p[1] - bcy, u = dx * cr + dy * sr, d = dx * sr - dy * cr; u0 = Math.min(u0, u); u1 = Math.max(u1, u); d0 = Math.min(d0, d); d1 = Math.max(d1, d); });
+      if (u1 <= u0) { u0 = -50; u1 = 50; d0 = -50; d1 = 50; }
+      var s = Math.min((w - 16) / Math.max(1, u1 - u0), (h - 16) / Math.max(1, (d1 - d0) * cp)); if (V.phi > 0) s *= V.phi > 40 ? .7 : .8;
+      var cu = (u0 + u1) / 2, cd = (d0 + d1) / 2; V.f = s; V.s = s; V.cx = bcx + cu * cr + cd * sr; V.cy = bcy + cu * sr - cd * cr;
+    }
+    function clampV() { var mx = Math.min((BX1 - BX0) * .25, 320), my = Math.min((BY1 - BY0) * .25, 320); V.cx = Math.max(BX0 - mx, Math.min(BX1 + mx, V.cx)); V.cy = Math.max(BY0 - my, Math.min(BY1 + my, V.cy)); }
     function size() { var w = C.clientWidth, h = C.clientHeight; cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR); cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+    // urutan gambar jauh -> dekat menurut arah pandang
+    function ensureSort(rot) {
+      if (sortRot === rot) return; sortRot = rot; var th = rot * Math.PI / 180, cr = Math.cos(th), sr = Math.sin(th);
+      ALL.forEach(function (g) { g.kk = (g.y0 + g.y1) / 2 * cr - g.cx * sr; }); ALL.sort(function (a, b) { return a.kk - b.kk; });
+      ITM.forEach(function (t) { t.kk = t.y * cr - t.x * sr; }); ITM.sort(function (a, b) { return a.kk - b.kk; });
+    }
 
     // ---------- rutin gambar (layar dan PNG) ----------
-    function paint(c, W, H, s, phi, cxw, cyw, dpr, quick) {
-      var K = cam(W, H, s, phi, cxw, cyw), P = K.P, sp = K.sp, i, j, t, d, p, g;
+    function paint(c, W, H, s, phi, rot, cxw, cyw, dpr, quick) {
+      ensureSort(rot);
+      var K = cam(W, H, s, phi, cxw, cyw, rot), P = K.P, sp = K.sp, i, j, t, d, p, g;
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#EAEBCB'; c.fillRect(0, 0, W * dpr, H * dpr); c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.lineJoin = 'round'; c.lineCap = 'round';
       // kotak dunia yang terlihat
@@ -187,70 +271,87 @@
       cs.forEach(function (q) { if (!q) q = [cxw, cyw - 6 * K.F]; wx0 = Math.min(wx0, q[0]); wx1 = Math.max(wx1, q[0]); wy0 = Math.min(wy0, q[1]); wy1 = Math.max(wy1, q[1]); });
       wx0 -= mg; wx1 += mg; wy0 -= mg * 1.5; wy1 += mg * 1.5;
       function seen(x0, x1, y0, y1) { return x1 >= wx0 && x0 <= wx1 && y1 >= wy0 && y0 <= wy1; }
-      function chunk(pts, closed, wm, add, color) { // goresan lebar mengikuti perspektif per potongan
-        var n = pts.length, step = 6, a, b, k, fm, last = closed ? n : n - 1; c.strokeStyle = color;
-        for (a = 0; a < last; a += step) { c.beginPath(); c.moveTo(pts[a][0], pts[a][1]); fm = 0; for (k = 1; k <= step && a + k <= last; k++) { b = pts[(a + k) % n]; c.lineTo(b[0], b[1]); fm += b[2]; } fm /= Math.max(1, Math.min(step, last - a)); c.lineWidth = Math.max(1, wm * s * fm + add); c.stroke(); }
+      function chunk(pts, closed, wm, add, color, ox, oy) { // goresan lebar (meter dunia) mengikuti perspektif per potongan
+        var n = pts.length, step = 6, a, b, k, fm, last = closed ? n : n - 1, x, y; c.strokeStyle = color; ox = ox || 0; oy = oy || 0;
+        for (a = 0; a < last; a += step) { c.beginPath(); c.moveTo(pts[a][0] + ox, pts[a][1] + oy); fm = 0; for (k = 1; k <= step && a + k <= last; k++) { b = pts[(a + k) % n]; c.lineTo(b[0] + ox, b[1] + oy); fm += b[2]; } fm /= Math.max(1, Math.min(step, last - a)); c.lineWidth = Math.max(1, wm * s * fm + add); c.stroke(); }
       }
-      // lebung (danau/sungai): rawa, lereng Neumorphic, air cekung
-      LK.forEach(function (l) {
-        if (!seen(l.x0 - 40, l.x1 + 40, l.y0 - 40, l.y1 + 40)) return;
-        var pts = l.q.map(function (q) { return P(q[0], q[1], 0); }), n = pts.length, fm = 0; pts.forEach(function (q) { fm += q[2]; }); fm /= n;
-        function ring() { c.beginPath(); pts.forEach(function (q, k) { if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); }
-        var bk = 32;
-        chunk(pts, true, 2 * bk, 0, '#C5CF92');
-        chunk(pts, true, 2 * bk * .64, 0, '#A3B375');
-        if (!quick) { // lereng timbul lembut
-          c.save(); c.shadowColor = 'rgba(80,100,50,.55)'; c.shadowBlur = 9 * dpr; c.shadowOffsetX = 3 * dpr; c.shadowOffsetY = 4 * dpr; chunk(pts, true, 2 * bk * .64, -2.6, '#DCE4AE'); c.restore();
-          c.save(); c.shadowColor = 'rgba(255,255,240,.9)'; c.shadowBlur = 9 * dpr; c.shadowOffsetX = -3 * dpr; c.shadowOffsetY = -3 * dpr; chunk(pts, true, 2 * bk * .64, -2.6, '#DCE4AE'); c.restore();
-        } else chunk(pts, true, 2 * bk * .64, -2.6, '#DCE4AE');
-        chunk(pts, true, 2 * bk * .34, 0, '#A3B375'); chunk(pts, true, 2 * bk * .34, -2.6, '#E8EDC4');
-        c.strokeStyle = '#D9F0FA'; c.lineWidth = Math.max(3, Math.min(12, 5 * s * fm)); ring(); c.stroke(); c.fillStyle = '#A9D9F1'; ring(); c.fill();
+      function groove(pts, wm, floor) { // cekungan lembut (Neumorphic)
+        if (quick) { chunk(pts, false, wm, 0, floor); return; }
+        chunk(pts, false, wm, 2.4, '#FBFAEA', 1.2, 1.4); chunk(pts, false, wm, 2.4, '#A99E7C', -1.1, -1.3); chunk(pts, false, wm, 0, floor); chunk(pts, false, wm * .62, 0, 'rgba(60,50,30,.13)', -.9, -1);
+      }
+      function rp(arr) { c.beginPath(); for (var k = 0; k < arr.length; k++) { if (k) c.lineTo(arr[k][0], arr[k][1]); else c.moveTo(arr[k][0], arr[k][1]); } c.closePath(); }
+      // lebung: lereng (sisa tanah) timbul, semak 3 m, air cekung
+      SL.forEach(function (o) {
+        var l = o.l; if (!seen(l.x0 - 70, l.x1 + 70, l.y0 - 70, l.y1 + 70)) return;
+        var S = o.S, m = S.length, out = new Array(m), ed = new Array(m), k, sm, fm = 0;
+        for (k = 0; k < m; k++) { sm = S[k]; out[k] = P(sm.x + sm.nx * sm.o, sm.y + sm.ny * sm.o, 0); ed[k] = P(sm.x, sm.y, 0); fm += ed[k][2]; } fm /= m;
+        if (!quick) {
+          c.save(); c.shadowColor = 'rgba(80,100,50,.55)'; c.shadowBlur = 9 * dpr; c.shadowOffsetX = 3 * dpr; c.shadowOffsetY = 4 * dpr; c.fillStyle = '#DCE4AE'; rp(out); c.fill(); c.restore();
+          c.save(); c.shadowColor = 'rgba(255,255,240,.9)'; c.shadowBlur = 9 * dpr; c.shadowOffsetX = -3 * dpr; c.shadowOffsetY = -3 * dpr; c.fillStyle = '#DCE4AE'; rp(out); c.fill(); c.restore();
+        } else { c.fillStyle = '#DCE4AE'; rp(out); c.fill(); }
+        c.strokeStyle = '#C9D597'; c.lineWidth = Math.max(1, 1.1 * s * fm); rp(out); c.stroke();
+        if (!quick) { // garis lereng di tengah lereng yang cukup lebar
+          c.strokeStyle = 'rgba(150,168,98,.55)'; c.lineWidth = Math.max(1, .9 * s * fm); var on = false;
+          for (k = 0; k <= m; k++) { sm = S[k % m]; if (k < m && sm.o - sm.sm >= 6) { var mp = P(sm.x + sm.nx * (sm.sm + (sm.o - sm.sm) * .5), sm.y + sm.ny * (sm.sm + (sm.o - sm.sm) * .5), 0); if (!on) { c.beginPath(); c.moveTo(mp[0], mp[1]); on = true; } else c.lineTo(mp[0], mp[1]); } else if (on) { c.stroke(); on = false; } }
+        }
+        chunk(ed, true, 5.6, 0, '#A3B375');
+        c.strokeStyle = '#D9F0FA'; c.lineWidth = Math.max(2, Math.min(10, 1.8 * s * fm)); rp(ed); c.stroke(); c.fillStyle = '#A9D9F1'; rp(ed); c.fill();
         if (!quick) { // air cekung: bayangan dalam gelap di atas-kiri, cahaya di bawah-kanan
-          c.save(); ring(); c.clip(); c.strokeStyle = '#A9D9F1'; c.lineWidth = 26 * s * fm * .3 + 8;
-          c.shadowColor = 'rgba(30,70,100,.6)'; c.shadowBlur = 12 * dpr; c.shadowOffsetX = 5 * dpr; c.shadowOffsetY = 6 * dpr; ring(); c.stroke();
-          c.shadowColor = 'rgba(235,250,255,.85)'; c.shadowOffsetX = -4 * dpr; c.shadowOffsetY = -5 * dpr; ring(); c.stroke(); c.restore();
+          c.save(); rp(ed); c.clip(); c.strokeStyle = '#A9D9F1'; c.lineWidth = Math.max(5, 7 * s * fm + 3);
+          c.shadowColor = 'rgba(30,70,100,.6)'; c.shadowBlur = 12 * dpr; c.shadowOffsetX = 5 * dpr; c.shadowOffsetY = 6 * dpr; rp(ed); c.stroke();
+          c.shadowColor = 'rgba(235,250,255,.85)'; c.shadowOffsetX = -4 * dpr; c.shadowOffsetY = -5 * dpr; rp(ed); c.stroke(); c.restore();
         }
       });
-      LN.forEach(function (l) {
-        var pts = l.q.map(function (q) { return P(q[0], q[1], 0); }), wm = Math.max(1, l.w * (l.t === 'drain' ? 2.6 : 2)); // lebar diperbesar
-        chunk(pts, false, wm, 3, l.t === 'drain' ? '#D9F0FA' : '#CDB88C'); chunk(pts, false, wm, 0, l.t === 'drain' ? '#A9D9F1' : '#E9D8B0');
-      });
-      // blok: proyeksi cincin dasar dan atap
+      // jalan di celah antar lebung (6 m)
+      ROADL.forEach(function (r) { if (!seen(r.x0 - 10, r.x1 + 10, r.y0 - 10, r.y1 + 10)) return; chunk(r.pts.map(function (q) { return P(q[0], q[1], 0); }), false, r.w, 0, ROAD); });
+      // blok: proyeksi cincin dasar dan atap (termasuk blok ilustrasi di luar master)
       var vis = [], pxw;
-      G.forEach(function (g) {
+      ALL.forEach(function (g) {
         if (!seen(g.x0, g.x1, g.y0, g.y1)) return;
         var cc = P((g.x0 + g.x1) / 2, (g.y0 + g.y1) / 2, 0); pxw = (g.x1 - g.x0) * s * cc[2]; g.fc = cc[2]; g.px = pxw;
         var ring = pxw < 18 ? g.q : g.rq, hh = g.h * (phi > 0 ? 1 : .5), B = new Array(ring.length), T = new Array(ring.length), k, a, b2;
         for (k = 0; k < ring.length; k++) { a = P(ring[k][0], ring[k][1], 0); b2 = P(ring[k][0], ring[k][1], hh); B[k] = a; T[k] = b2; }
-        g.B = B; g.T = T; g.lift = T[0][1] - B[0][1]; vis.push(g);
+        g.B = B; g.T = T; g.hh = hh; g.lift = T[0][1] - B[0][1]; vis.push(g);
       });
       function path(arr, ofx, ofy) { c.beginPath(); for (var k = 0; k < arr.length; k++) { if (k) c.lineTo(arr[k][0] + ofx, arr[k][1] + ofy); else c.moveTo(arr[k][0] + ofx, arr[k][1] + ofy); } c.closePath(); }
-      c.strokeStyle = '#E7D5AE'; vis.forEach(function (g) { c.lineWidth = Math.max(2.5, Math.min(18, 6 * s * g.fc)); path(g.B, 0, 0); c.stroke(); });
+      // jalan outline 6 m menempel di blok (satu warna, tanpa garis tepi; antar blok menyatu)
+      c.strokeStyle = ROAD; vis.forEach(function (g) { c.lineWidth = Math.max(2.2, 12 * s * g.fc); path(g.B, 0, 0); c.stroke(); });
+      // jalan dan drainase di luar blok
+      LNG.forEach(function (r) {
+        if (!seen(r.x0 - 10, r.x1 + 10, r.y0 - 10, r.y1 + 10)) return; var pts = r.pts.map(function (q) { return P(q[0], q[1], 0); });
+        if (r.t === 'drain') groove(pts, r.wm, '#A9D9F1'); else if (r.wm >= 6) chunk(pts, false, r.wm, 0, ROAD); else groove(pts, r.wm, '#DCCB9F');
+      });
       if (!quick) { c.fillStyle = 'rgba(80,60,30,.26)'; vis.forEach(function (g) { var o = Math.max(1.5, Math.min(7, 1.8 * s * g.fc)); path(g.B, o * .8, o * 1.1); c.fill(); }); }
-      // pohon dan semak digambar urut jauh-dekat bersama blok
+      // semak dan pohon (hanya di sisi lebung) digambar urut jauh-dekat bersama blok
       var cnt = 0; for (i = 0; i < ITM.length; i++) { t = ITM[i]; if (t.x >= wx0 && t.x <= wx1 && t.y >= wy0 && t.y <= wy1) cnt++; }
-      var frac = Math.min(1, (quick ? 600 : 2400) / Math.max(1, cnt)), sprites = treeSprites(), bush = bushSprites(), ti = 0;
+      var frac = Math.min(1, (quick ? 700 : 3000) / Math.max(1, cnt)), sprites = treeSprites(), bush = bushSprites(), ti = 0;
       function drawItem(t) {
         if (t.o > frac || t.x < wx0 || t.x > wx1 || t.y < wy0 || t.y > wy1) return;
         p = P(t.x, t.y, 0); d = Math.max(3, Math.min(t.b ? 16 : 28, t.r * 2 * s * p[2])); if (p[0] < -d || p[1] < -d * 2 || p[0] > W + d || p[1] > H + d) return;
+        if (t.b === 2) { c.globalAlpha = .7; c.drawImage(bush[t.v], p[0] - d / 2, p[1] - d * (.5 + .3 * sp), d, d); c.globalAlpha = 1; return; }
         c.drawImage(t.b ? bush[t.v] : sprites[t.v], p[0] - d / 2, p[1] - d * (.5 + .3 * sp), d, d);
       }
       vis.forEach(function (g) {
-        var key = (g.y0 + g.y1) / 2; while (ti < ITM.length && ITM[ti].y < key) drawItem(ITM[ti++]);
+        while (ti < ITM.length && ITM[ti].kk < g.kk) drawItem(ITM[ti++]);
         var B = g.B, T = g.T, lift = g.lift, steps = Math.min(8, Math.ceil(Math.abs(lift) / 2));
         if (steps > 0 && Math.abs(lift) > .6) { // dinding: lapisan antara dasar dan atap
           c.fillStyle = shade(g.col, .62);
           for (j = 0; j <= steps; j++) { var u = j / steps; c.beginPath(); for (var k = 0; k < B.length; k++) { var x = B[k][0] + (T[k][0] - B[k][0]) * u, y = B[k][1] + (T[k][1] - B[k][1]) * u; if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); c.fill(); }
         }
         path(T, 0, 0); c.fillStyle = g.col; c.fill();
-        if (quick || g.px < 7) return;
+        if (g.px < 7) return;
         c.save(); path(T, 0, 0); c.clip();
-        if (g.rows) {
+        if (!quick && g.rows) {
           var ctr = P(g.cx, (g.y0 + g.y1) / 2, g.h), ex = P(g.cx + Math.cos(g.dir * Math.PI / 180) * 20, (g.y0 + g.y1) / 2 - Math.sin(g.dir * Math.PI / 180) * 20, g.h), dx = ex[0] - ctr[0], dy = ex[1] - ctr[1], dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl, L = g.px * 1.6 + 40, spc = Math.max(4, Math.min(9, s * 2.2 * g.fc));
           dx /= dl; dy /= dl; c.strokeStyle = 'rgba(150,195,110,.65)'; c.lineWidth = Math.max(2, spc * .5); c.beginPath();
           for (j = -L / spc; j < L / spc; j++) { c.moveTo(ctr[0] + nx * j * spc - dx * L, ctr[1] + ny * j * spc - dy * L); c.lineTo(ctr[0] + nx * j * spc + dx * L, ctr[1] + ny * j * spc + dy * L); } c.stroke();
         }
-        var bv = Math.max(3, Math.min(6, g.px * .06)); c.lineWidth = bv; path(T, bv * .5, bv * .5); c.strokeStyle = 'rgba(255,255,255,.55)'; c.stroke(); path(T, -bv * .5, -bv * .5); c.strokeStyle = 'rgba(70,50,20,.3)'; c.stroke(); c.restore();
+        if (g.ln) g.ln.forEach(function (r) { // jalan bantu dan drainase di atas blok, cekung
+          var pts = r.pts.map(function (q) { return P(q[0], q[1], g.hh); });
+          groove(pts, r.wm, r.t === 'drain' ? '#A9D9F1' : (r.wm >= 6 ? ROAD : '#DCCB9F'));
+        });
+        if (!quick) { var bv = Math.max(3, Math.min(6, g.px * .06)); c.lineWidth = bv; path(T, bv * .5, bv * .5); c.strokeStyle = 'rgba(255,255,255,.55)'; c.stroke(); path(T, -bv * .5, -bv * .5); c.strokeStyle = 'rgba(70,50,20,.3)'; c.stroke(); }
+        c.restore();
       });
       while (ti < ITM.length) drawItem(ITM[ti++]);
       // kabut tipis di kejauhan
@@ -258,7 +359,10 @@
       if (quick) return;
       c.textAlign = 'center'; c.textBaseline = 'middle';
       vis.forEach(function (g) {
-        var a1 = P(g.cx, g.ya, g.h), a2 = P(g.cx, g.yb, g.h), span = Math.abs(a2[1] - a1[1]), fsc = Math.max(.7, Math.min(1.35, g.fc)), bw = g.px, f = Math.min(15 * fsc, bw * .8 / 4.4, span / 3.2), hasFl = g.fl.length && span >= 46 && bw >= 30, cx = a1[0];
+        if (g.dec) return;
+        var a1 = P(g.cx, g.ya, g.hh), a2 = P(g.cx, g.yb, g.hh), span = Math.abs(a2[1] - a1[1]), fsc = Math.max(.7, Math.min(1.35, g.fc)), bw = g.px, cx = a1[0], f, hasFl;
+        if (rot) { a1 = P(g.cx, (g.y0 + g.y1) / 2, g.hh); cx = a1[0]; span = Math.max(24, Math.min(bw * .8, Math.max(g.x1 - g.x0, g.y1 - g.y0) * s * g.fc * K.cp * .6)); a1 = [cx, a1[1] - span / 2]; }
+        f = Math.min(15 * fsc, bw * .8 / 4.4, span / 3.2); hasFl = g.fl.length && span >= 46 && bw >= 30;
         if (hasFl) {
           var fh = Math.max(9, Math.min(22, bw * .2)), fw = fh * .95, n = g.fl.length, avail = bw * .78, step = Math.max(fw * .5, Math.min(fw, (avail - fw) / Math.max(1, n - 1))), cn = Math.min(n, Math.max(1, Math.floor((avail - fw) / (fw * .5)) + 1)), x0 = cx - step * (cn - 1) / 2, by = a1[1] + span * .36;
           for (j = 0; j < cn; j++) {
@@ -285,7 +389,7 @@
         c.fillStyle = '#4A3B2A'; c.fillText(sg.nm, px2, py2 - ph - bh / 2 + 2 * k2);
       });
     }
-    function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(ctx, C.clientWidth, C.clientHeight, V.s, V.phi, V.cx, V.cy, DPR, fast); }); }
+    function draw() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(ctx, C.clientWidth, C.clientHeight, V.s, V.phi, V.rot, V.cx, V.cy, DPR, fast); }); }
     function moving() { fast = true; clearTimeout(fastT); fastT = setTimeout(function () { fast = false; draw(); }, 140); draw(); }
 
     // ---------- gestur ----------
@@ -345,6 +449,8 @@
     $e('d5Add').onclick = function () { addMode = !addMode; this.classList.toggle('pri', addMode); $e('d5Hint').style.display = addMode ? 'block' : 'none'; };
     function tiltUi() { var b = $e('d5Tilt'); b.textContent = V.phi ? V.phi + '°' : 'Tegak'; b.classList.toggle('pri', V.phi > 0); }
     $e('d5Tilt').onclick = function () { V.phi = V.phi === 0 ? 35 : (V.phi === 35 ? 55 : 0); fit(); tiltUi(); try { S.settings.d5tilt = V.phi; HA.saveSettings(); } catch (e) {} draw(); };
+    function rotUi() { var th = V.rot; $e('d5CmpA').setAttribute('transform', 'rotate(' + (-th) + ' 17 17)'); $e('d5CmpT').textContent = th === 45 ? 'Barat daya' : (th === -45 ? 'Tenggara' : 'Selatan'); }
+    $e('d5Cmp').onclick = function () { V.rot = V.rot === 0 ? 45 : (V.rot === 45 ? -45 : 0); fit(); rotUi(); try { S.settings.d5rot = V.rot; HA.saveSettings(); } catch (e) {} draw(); };
     $e('d5Fit').onclick = function () { fit(); draw(); };
     $e('d5Bk').onclick = function () { el.remove(); window.removeEventListener('resize', onRs); };
     // ---------- Kirim PNG: tangkapan layar seukuran yang terbuka ----------
@@ -352,14 +458,14 @@
       var b = this; b.disabled = true;
       (document.fonts && document.fonts.load ? document.fonts.load('600 14px Fredoka') : Promise.resolve()).catch(function () {}).then(function () {
         var W = C.clientWidth, H = C.clientHeight, oc = document.createElement('canvas'); oc.width = Math.round(W * DPR); oc.height = Math.round(H * DPR);
-        paint(oc.getContext('2d'), W, H, V.s, V.phi, V.cx, V.cy, DPR, false);
+        paint(oc.getContext('2d'), W, H, V.s, V.phi, V.rot, V.cx, V.cy, DPR, false);
         var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, nm = '2.5D_' + String(m.name).replace(/[^\w\-]+/g, '_') + '_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()) + '.png';
         var url = oc.toDataURL('image/png'); b.disabled = false; HA.saveFile(nm, url.split(',')[1], 'image/png');
       });
     };
     function onRs() { size(); clampV(); draw(); }
     window.addEventListener('resize', onRs);
-    size(); fit(); tiltUi(); draw();
+    size(); fit(); tiltUi(); rotUi(); draw();
     if (document.fonts && document.fonts.load) document.fonts.load('600 14px Fredoka').then(draw, function () {});
     setTimeout(function () { size(); fit(); draw(); }, 80);
   }
