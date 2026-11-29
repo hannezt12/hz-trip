@@ -63,11 +63,11 @@
       var ls = lakesList(); ls.forEach(function (l, i) { if (l.id == null) l.id = Date.now() + i; });
       function lkById(id) { return ls.filter(function (l) { return String(l.id) === String(id); })[0]; }
       lpList(box, 'danau', {
-        items: ls.map(function (l) { return { id: l.id, title: l.name, sub: (l.kind === 'river' ? 'Sungai · ' : '') + (l.m && l.m.area ? 'Luas ' + fmtArea(l.m.area) : 'menghitung luas…') }; }),
-        empty: 'Belum ada danau atau sungai. Buat lewat Alat peta > Buat baru.',
+        items: ls.map(function (l) { return { id: l.id, title: l.name, sub: (l.kind === 'river' ? 'DEM mati · ' : 'DEM nyala · ') + (l.m && l.m.area ? 'Luas ' + fmtArea(l.m.area) : 'menghitung luas…') }; }),
+        empty: 'Belum ada lebung (danau atau sungai). Buat lewat Alat peta > Buat baru.',
         onTap: function (id) { var l = lkById(id); if (l) viewOnMap(l.pts); },
         onEdit: function (id) { var l = lkById(id); if (l) { HA.mapKeep = true; go('lintasan'); setTimeout(function () { HA.lakeName(l); }, 800); } },
-        delTitle: function (ids) { return ids.length === 1 ? 'Hapus danau ini?' : 'Hapus ' + ids.length + ' danau?'; },
+        delTitle: function (ids) { return ids.length === 1 ? 'Hapus lebung ini?' : 'Hapus ' + ids.length + ' lebung?'; },
         delMsg: function () { return 'Kontur dan arah panah di sekitarnya kembali mengikuti data asli.'; },
         onDelete: function (ids) { var set = {}; ids.forEach(function (i) { set[i] = 1; }); S.settings.lakes = ls.filter(function (l) { return !set[String(l.id)]; }); saveSettings(); applyLakes(); demRedraw(); renderData(); }
       });
@@ -111,10 +111,10 @@
   HA.drawLakes = drawLakes;
   function openLakes() {
     var ls = lakesList();
-    openSheet('<div class="grab"></div><div class="st">DANAU DAN SUNGAI</div>' +
+    openSheet('<div class="grab"></div><div class="st">LEBUNG</div>' +
       (ls.length ? ls.map(function (l, i) { return '<div class="row" style="margin-top:8px"><input type="text" data-lk="' + i + '" value="' + esc(l.name) + '" maxlength="30"><button class="btn" data-ed="' + i + '" style="flex-shrink:0">Edit</button><button class="btn danger" data-del="' + i + '" style="flex-shrink:0">Hapus</button></div><div class="muted" data-lm="' + i + '" style="margin-top:2px"></div>'; }).join('') : '<div class="muted" style="margin:8px 0">Belum ada tanda danau.</div>') +
-      '<div class="muted" style="margin-top:10px">Di dalam tanda, permukaan dianggap datar di bawah tepinya, jadi panah di tepi menunjuk ke dalam. Dipakai oleh kontur, kemiringan, arsiran, Info lereng, dan profil. Matikan dengan saklar Koreksi danau.</div>' +
-      '<button class="btn pri" id="lkNew" style="width:100%;margin-top:12px;height:50px">+ Tandai danau baru</button><button class="btn" id="lkX" style="width:100%;margin-top:8px">Tutup</button>');
+      '<div class="muted" style="margin-top:10px">Di dalam tanda, permukaan dianggap datar di bawah tepinya, jadi panah di tepi menunjuk ke dalam. Dipakai oleh kontur, kemiringan, arsiran, Info lereng, dan profil. Hanya lebung dengan DEM nyala yang dipakai; matikan dengan saklar Lebung & drainase.</div>' +
+      '<button class="btn pri" id="lkNew" style="width:100%;margin-top:12px;height:50px">+ Lebung baru</button><button class="btn" id="lkX" style="width:100%;margin-top:8px">Tutup</button>');
     ls.forEach(function (l, i) {
       function show(m) { var e = $('sheet').querySelector('[data-lm="' + i + '"]'); if (e && m && m.area) e.textContent = 'Luas datar ' + fmtArea(m.area) + (m.areaSlope ? ' · permukaan lereng ' + fmtArea(m.areaSlope) : '') + ' · keliling ' + fmtLen(m.flat); }
       if (l.m) show(l.m); else if (window.HzDem) HzDem.measure(l.pts, true).then(function (m) { l.m = m; saveSettings(); show(m); }).catch(function () {});

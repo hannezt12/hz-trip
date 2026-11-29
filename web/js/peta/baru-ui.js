@@ -19,7 +19,7 @@
   HA.lakeName = lakeName;
   HA.drawFlow = drawFlow;
   var DEF = { road: 3, drain: 1.5 };
-  var NAMES = { master: 'Master', blok: 'Blok', danau: 'Danau', sungai: 'Sungai', drain: 'Drainase', road: 'Jalan bantu' };
+  var NAMES = { master: 'Master', blok: 'Blok', lebung: 'Lebung', drain: 'Drainase', road: 'Jalan bantu' };
 
   // ---------- hanya satu panel terbuka ----------
   function closeAll(keep) {
@@ -52,13 +52,13 @@
     if (S.view !== 'lintasan') { HA.mapKeep = true; go('lintasan'); setTimeout(drawStart, 800); return; }
     HA.pbStopForEdit(); closeAll(); HA.map._slopeOn = false;
     if (HA.map._lakeDraw) { toast('Selesaikan dulu yang sedang digambar'); return; }
-    var bar = mkBar('<button type="button" data-t="blok" class="pri">Blok</button><button type="button" data-t="danau" class="pri">Danau</button><button type="button" data-t="sungai" class="pri">Sungai</button><button type="button" data-t="drain" class="pri">Drainase</button><button type="button" data-t="road" class="pri">Jalan bantu</button><button type="button" id="nbX">Batal</button>');
+    var bar = mkBar('<button type="button" data-t="blok" class="pri">Blok</button><button type="button" data-t="lebung" class="pri">Lebung</button><button type="button" data-t="drain" class="pri">Drainase</button><button type="button" data-t="road" class="pri">Jalan bantu</button><button type="button" id="nbX">Batal</button>');
     $('nbT').textContent = 'Buat apa?';
     $('nbX').onclick = function () { bar.remove(); };
     bar.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { bar.remove(); drawFlow(b.getAttribute('data-t')); }; });
   }
   function drawFlow(type) {
-    var poly = type === 'blok' || type === 'danau' || type === 'sungai' || type === 'master', pts = [], redo = [], g = L.layerGroup().addTo(HA.map), pl = null, pl0 = null, mk = [], busy = false;
+    var poly = type === 'blok' || type === 'lebung' || type === 'master', pts = [], redo = [], g = L.layerGroup().addTo(HA.map), pl = null, pl0 = null, mk = [], busy = false;
     function normalBar() { return '<button type="button" id="nbU">Urungkan</button><button type="button" id="nbR">Ulangi</button><button type="button" id="nbC">Batal</button>' + '<button type="button" class="pri" id="nbOk">Simpan</button>'; }
     var bar = mkBar(normalBar());
     var gg = null;
@@ -115,19 +115,9 @@
         HA.blocksList().push(b); S.settings.blkOn = true; saveSettings(); end(); HA.drawBlocks(); HA.openBlockPop(b); HA.openBlockEdit(b);
       } else if (type === 'master') {
         end(); HA.masterCreated(P);
-      } else if (type === 'sungai') {
-        var rv = { id: Date.now(), name: 'Sungai ' + (HA.lakesList().filter(function (z) { return z.kind === 'river'; }).length + 1), pts: P, kind: 'river' };
+      } else if (type === 'lebung') {
+        var rv = { id: Date.now(), name: 'Lebung ' + (HA.lakesList().length + 1), pts: P, kind: 'river' };
         HA.lakesList().push(rv); S.settings.lakesOn = true; saveSettings(); end(); HA.applyLakes(); lakeName(rv);
-      } else if (type === 'danau') {
-        busy = true; toast('Menghitung…');
-        HzDem.lakeLevel(P).then(function (lv) {
-          busy = false;
-          if (lv === null) { toast('Data ketinggian belum tersedia di area ini'); return; }
-          var lk = { id: Date.now(), name: 'Danau ' + (HA.lakesList().length + 1), pts: P, level: lv };
-          HA.lakesList().push(lk); S.settings.lakesOn = true; saveSettings(); end(); HA.applyLakes(); HA.demRedraw();
-          HzDem.measure(lk.pts, true).then(function (m) { lk.m = m; saveSettings(); }).catch(function () {});
-          lakeName(lk);
-        }).catch(function () { busy = false; toast('Gagal menghitung danau'); });
       } else {
         HA.linesList().push({ id: 'l' + Date.now().toString(36), type: type, w: DEF[type], pts: P });
         end(); if (type === 'drain') S.settings.lakesOn = true; else S.settings.linesOn = true; HA.lineChanged(); toast(NAMES[type] + ' tersimpan. Ketuk garis untuk ubah lebar atau hapus');
@@ -139,10 +129,10 @@
   // panel nama setelah simpan (danau); blok memakai panel Edit Blok
   function lakeName(lk) {
     var rv = lk.kind === 'river';
-    openSheet('<div class="grab"></div><div class="bth"><div class="st">' + (rv ? 'SUNGAI' : 'DANAU') + '</div><button class="btn pri" id="lnX">Selesai</button></div>' +
+    openSheet('<div class="grab"></div><div class="bth"><div class="st">LEBUNG</div><button class="btn pri" id="lnX">Selesai</button></div>' +
       '<div class="bnm"><input type="text" id="lnN" maxlength="30" value="' + esc(lk.name) + '"></div>' +
-      '<div class="h" style="margin-top:10px">JENIS</div><div class="tseg" id="lnK"><button type="button" data-k="lake"' + (rv ? '' : ' class="on"') + '>Danau</button><button type="button" data-k="river"' + (rv ? ' class="on"' : '') + '>Sungai</button></div>' +
-      '<div class="muted" style="margin:4px 0 8px">' + (rv ? 'Sungai hanya gambar: tidak memengaruhi kontur, kemiringan, atau hitungan lain.' : 'Danau memengaruhi kontur, kemiringan, dan arsiran (permukaan dianggap datar).') + '</div>' +
+      '<div class="h" style="margin-top:10px">KOREKSI DATA TINGGI (DEM)</div><div class="tseg" id="lnK"><button type="button" data-k="lake"' + (rv ? '' : ' class="on"') + '>Nyala</button><button type="button" data-k="river"' + (rv ? ' class="on"' : '') + '>Mati</button></div>' +
+      '<div class="muted" style="margin:4px 0 8px">' + (rv ? 'Mati: lebung hanya gambar, tidak memengaruhi kontur, kemiringan, atau hitungan lain.' : 'Nyala: lebung memengaruhi kontur, kemiringan, dan arsiran (permukaan dianggap datar).') + '</div>' +
       '<button class="btn pri" id="lnE" style="width:100%;height:50px">Edit bentuk</button>');
     $('sheet').classList.add('cmp'); $('scrim').classList.remove('on');
     function keep() { lk.name = $('lnN').value.trim() || lk.name; saveSettings(); HA.applyLakes(); }
