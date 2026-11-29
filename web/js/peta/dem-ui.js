@@ -265,7 +265,7 @@
       if (id === 'fill') { closeP(); HA.fillStart(); return; }
       if (id === 'draw') { if (HA.pbLocked('Tutup Putar dulu untuk menggambar')) return; closeP(); drawStart(); return; }
       if (id === 'detect') { closeP(); S.dpTab = 'blok'; go('data'); return; }
-      if (id === 'blkOn') { S.settings.blkOn = S.settings.blkOn === false; saveSettings(); if (S.settings.blkOn === false) closeBlockPop(); drawBlocks(); sync(); return; }
+      if (id === 'blkOn') { S.settings.blkOn = S.settings.blkOn === false; saveSettings(); if (S.settings.blkOn === false) closeBlockPop(); drawBlocks(); if (HA.obj) HA.obj.draw(); sync(); return; }
       if (id === 'rowOn') { S.settings.rowOn = !S.settings.rowOn; saveSettings(); drawRows(true); sync(); return; }
       if (id === 'dataGo') { closeP(); go('data'); return; }
       if (id === 'lakes') { closeP(); openLakes(); return; }

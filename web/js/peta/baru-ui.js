@@ -19,7 +19,7 @@
   HA.lakeName = lakeName;
   HA.drawFlow = drawFlow;
   var DEF = { road: 3, drain: 1.5 };
-  var NAMES = { master: 'Master', blok: 'Blok', lebung: 'Lebung', drain: 'Drainase', road: 'Jalan bantu' };
+  var NAMES = { master: 'Master', blok: 'Blok', lebung: 'Lebung', drain: 'Drainase', road: 'Jalan bantu', rumah: 'Rumah', lapangan: 'Lapangan', kantor: 'Kantor', ibadah: 'Tempat ibadah', tower: 'Tower', pabrik: 'Pabrik', jembatan: 'Jembatan' };
 
   // ---------- hanya satu panel terbuka ----------
   function closeAll(keep) {
@@ -52,13 +52,21 @@
     if (S.view !== 'lintasan') { HA.mapKeep = true; go('lintasan'); setTimeout(drawStart, 800); return; }
     HA.pbStopForEdit(); closeAll(); HA.map._slopeOn = false;
     if (HA.map._lakeDraw) { toast('Selesaikan dulu yang sedang digambar'); return; }
-    var bar = mkBar('<button type="button" data-t="blok" class="pri">Blok</button><button type="button" data-t="lebung" class="pri">Lebung</button><button type="button" data-t="drain" class="pri">Drainase</button><button type="button" data-t="road" class="pri">Jalan bantu</button><button type="button" id="nbX">Batal</button>');
+    var bar = mkBar('<button type="button" data-t="blok" class="pri">Blok</button><button type="button" data-t="lebung" class="pri">Lebung</button><button type="button" data-t="drain" class="pri">Drainase</button><button type="button" data-t="road" class="pri">Jalan bantu</button><button type="button" data-t="objek" class="pri">Objek</button><button type="button" id="nbX">Batal</button>');
     $('nbT').textContent = 'Buat apa?';
     $('nbX').onclick = function () { bar.remove(); };
-    bar.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { bar.remove(); drawFlow(b.getAttribute('data-t')); }; });
+    bar.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () { bar.remove(); var t = b.getAttribute('data-t'); if (t === 'objek') { if (!HA.obj || !HA.obj.pick) { toast('Objek belum siap'); return; } HA.obj.pick(function (k) { drawFlow(k, objInit(k)); }); return; } drawFlow(t); }; });
   }
-  function drawFlow(type) {
-    var poly = type === 'blok' || type === 'lebung' || type === 'master', pts = [], redo = [], g = L.layerGroup().addTo(HA.map), pl = null, pl0 = null, mk = [], busy = false;
+  // poligon awal di tengah layar (ukuran awal dalam piksel, lalu digeser)
+  function objInit(k) {
+    var m = HA.map, c = m.latLngToContainerPoint(m.getCenter()), SZ = { rumah: [90, 40], lapangan: [150, 100], kantor: [110, 70], ibadah: [70, 70], tower: [50, 50], pabrik: [130, 90] };
+    function ll(dx, dy) { var q = m.containerPointToLatLng(L.point(c.x + dx, c.y + dy)); return [+q.lat.toFixed(6), +q.lng.toFixed(6)]; }
+    if (k === 'jembatan') return [ll(-70, 0), ll(70, 0)];
+    var w = (SZ[k] || [90, 60])[0] / 2, h = (SZ[k] || [90, 60])[1] / 2;
+    return [ll(-w, -h), ll(w, -h), ll(w, h), ll(-w, h)];
+  }
+  function drawFlow(type, init) {
+    var poly = type === 'blok' || type === 'lebung' || type === 'master' || (!!NAMES[type] && ['rumah', 'lapangan', 'kantor', 'ibadah', 'tower', 'pabrik'].indexOf(type) >= 0), pts = [], redo = [], g = L.layerGroup().addTo(HA.map), pl = null, pl0 = null, mk = [], busy = false;
     function normalBar() { return '<button type="button" id="nbU">Urungkan</button><button type="button" id="nbR">Ulangi</button><button type="button" id="nbC">Batal</button>' + '<button type="button" class="pri" id="nbOk">Simpan</button>'; }
     var bar = mkBar(normalBar());
     var gg = null;
@@ -115,6 +123,9 @@
         HA.blocksList().push(b); S.settings.blkOn = true; saveSettings(); end(); HA.drawBlocks(); HA.openBlockPop(b); HA.openBlockEdit(b);
       } else if (type === 'master') {
         end(); HA.masterCreated(P);
+      } else if (HA.obj && HA.obj.tipe[type]) {
+        var why = HA.obj.canPlace(type, P); if (why) { toast(why); return; }
+        end(); if (S.settings.blkOn === false) { S.settings.blkOn = true; saveSettings(); HA.drawBlocks(); } HA.obj.created(type, P);
       } else if (type === 'lebung') {
         var rv = { id: Date.now(), name: 'Lebung ' + (HA.lakesList().length + 1), pts: P, kind: 'river' };
         HA.lakesList().push(rv); S.settings.lakesOn = true; saveSettings(); end(); HA.applyLakes(); lakeName(rv);
@@ -124,6 +135,7 @@
       }
     };
     bindBar();
+    if (init && init.length) pts = init.slice();
     upd();
   }
   // panel nama setelah simpan (danau); blok memakai panel Edit Blok

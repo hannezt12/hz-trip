@@ -81,6 +81,18 @@
     return TREES;
   }
 
+  // ikon agama di atap (cakram berwarna dengan lambang putih)
+  var ICS = null;
+  function ibIcons() {
+    if (ICS) return ICS; ICS = {};
+    function mk(col, fn) { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var x = cv.getContext('2d'); x.fillStyle = col; x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#fff'; x.strokeStyle = '#fff'; x.lineCap = 'round'; fn(x); return cv; }
+    ICS.masjid = mk('#2E9B68', function (x) { x.beginPath(); x.arc(30, 32, 14, .75, 5.5); x.arc(35, 32, 11, 5.2, 1.05, true); x.closePath(); x.fill(); var cx = 41, cy = 25; x.beginPath(); for (var k = 0; k < 10; k++) { var r = k % 2 ? 2.2 : 5, an = -Math.PI / 2 + k * Math.PI / 5; x.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r); } x.closePath(); x.fill(); });
+    ICS.gereja = mk('#3F6FB5', function (x) { x.lineWidth = 6; x.beginPath(); x.moveTo(32, 13); x.lineTo(32, 51); x.moveTo(21, 25); x.lineTo(43, 25); x.stroke(); });
+    ICS.pura = mk('#D98A2B', function (x) { var k; for (k = 0; k < 8; k++) { var an = k * Math.PI / 4; x.beginPath(); x.ellipse(32 + Math.cos(an) * 12, 32 + Math.sin(an) * 12, 7, 3.5, an, 0, 7); x.fill(); } x.beginPath(); x.arc(32, 32, 5, 0, 7); x.fill(); });
+    ICS.vihara = mk('#C8493B', function (x) { x.lineWidth = 3.5; x.beginPath(); x.arc(32, 32, 15, 0, 7); x.stroke(); x.lineWidth = 2.5; for (var k = 0; k < 8; k++) { var an = k * Math.PI / 4; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(an) * 15, 32 + Math.sin(an) * 15); x.stroke(); } x.beginPath(); x.arc(32, 32, 4, 0, 7); x.fill(); });
+    ICS.umum = mk('#6B7A8F', function (x) { x.beginPath(); for (var k = 0; k < 8; k++) { var r = k % 2 ? 5 : 17, an = -Math.PI / 2 + k * Math.PI / 4; x.lineTo(32 + Math.cos(an) * r, 32 + Math.sin(an) * r); } x.closePath(); x.fill(); });
+    return ICS;
+  }
   // sprite tempat ibadah (kartun tegak, digambar sekali)
   var IBS = null;
   function ibSprites() {
@@ -258,7 +270,7 @@
     // ---- objek: perumahan, kantor, lapangan, tempat ibadah, jembatan (gaya 2.5D per jenis) ----
     var OGR = [], BR = [];
     (function () {
-      var ob = HA.obj; if (!ob || S.settings.objShow === false) return;
+      var ob = HA.obj; if (!ob) return; var OBX = [];
       var HC = [['#F1E6C8', '#C9694A'], ['#EADFBE', '#B85C3E'], ['#F4EBD3', '#D4893F'], ['#E3DCC8', '#8D8F96'], ['#F0E2C0', '#A9503C'], ['#EFE7D2', '#C98A4A']], total = 0;
       function pca(q) {
         var mx = 0, my = 0, sxx = 0, syy = 0, sxy = 0, i, u0 = 1e18, u1 = -1e18, v0 = 1e18, v1 = -1e18;
@@ -275,26 +287,32 @@
       ob.objs().forEach(function (o) {
         var j = ob.jBy(o.j); if (!j || !o.pts || !o.pts.length) return; var g = ob.gaya(j); if (!g) return;
         var q = o.pts.map(toXY), bb2 = bbx(q); if (bb2.x1 < BX0 - 300 || bb2.x0 > BX1 + 300 || bb2.y1 < BY0 - 300 || bb2.y0 > BY1 + 300) return;
-        var nm = String(o.note || '').split('\n')[0].trim().slice(0, 12);
+        var nm = String(o.note || '').split('\n')[0].trim().slice(0, 12); OBX.push([bb2.x0 - 16, bb2.x1 + 16, bb2.y0 - 16, bb2.y1 + 16]);
         if (o.t === 'pg' && q.length > 2) {
           var pc = pca(q), rec = { q: q, x0: bb2.x0, x1: bb2.x1, y0: bb2.y0, y1: bb2.y1, ob: pc };
+          function fitBox(f0, sq) { // kotak pas di dalam poligon menurut sumbu utama
+            var cu = (pc.u0 + pc.u1) / 2, cv2 = (pc.v0 + pc.v1) / 2, f = f0, hl, hw, c0, ok = false;
+            for (; f >= .35; f -= .07) { hl = (pc.u1 - pc.u0) / 2 * f; hw = (pc.v1 - pc.v0) / 2 * f; if (sq) hl = hw = Math.min(hl, hw); c0 = [wd(pc, cu - hl, cv2 - hw), wd(pc, cu + hl, cv2 - hw), wd(pc, cu + hl, cv2 + hw), wd(pc, cu - hl, cv2 + hw)]; if (allIn(q, c0)) { ok = true; break; } }
+            if (!ok) { hl = Math.max(2, (pc.u1 - pc.u0) / 4); hw = Math.max(2, (pc.v1 - pc.v0) / 4); if (sq) hl = hw = Math.min(hl, hw); }
+            return { hl: Math.max(1.5, hl), hw: Math.max(1.5, hw), c: wd(pc, cu, cv2) };
+          }
           if (g === 'lapangan') { rec.k = 'field'; OGR.push(rec); }
-          else if (g === 'kantor') {
-            rec.k = 'yard'; OGR.push(rec);
-            var f = .84, hl, hw, cu = (pc.u0 + pc.u1) / 2, cv2 = (pc.v0 + pc.v1) / 2, c0, ok = false;
-            for (; f >= .4; f -= .08) { hl = (pc.u1 - pc.u0) / 2 * f; hw = (pc.v1 - pc.v0) / 2 * f; c0 = [wd(pc, cu - hl, cv2 - hw), wd(pc, cu + hl, cv2 - hw), wd(pc, cu + hl, cv2 + hw), wd(pc, cu - hl, cv2 + hw)]; if (allIn(q, c0)) { ok = true; break; } }
-            if (!ok) { hl = Math.max(4, (pc.u1 - pc.u0) / 4); hw = Math.max(4, (pc.v1 - pc.v0) / 4); }
-            hl = Math.max(4, Math.min(hl, 60)); hw = Math.max(3.5, Math.min(hw, 40)); var ctr = wd(pc, cu, cv2), wh = 5.5 + Math.min(4, Math.min(hl, hw) / 8);
-            ITM.push({ b: 5, x: ctr[0], y: ctr[1], a: pc.al, hl: hl, hw: hw, wh: wh, rh: 0, wc: '#EEF1F3', rc: '#86AFCF', nm: nm || String(j.name).slice(0, 12), o: 0 });
-          } else if (g === 'rumah') {
-            rec.k = 'yard'; OGR.push(rec);
-            var su = 13, sv = 15, est = (pc.u1 - pc.u0) * (pc.v1 - pc.v0) / (su * sv), kf = est > 500 ? Math.sqrt(est / 500) : 1; su *= kf; sv *= kf;
-            var u, v, cnt = 0;
-            for (u = pc.u0 + su / 2; u < pc.u1 && total < 3500; u += su) for (v = pc.v0 + sv / 2; v < pc.v1 && total < 3500; v += sv) {
-              var jx = (hash(u, v) - .5) * 2.2, jy = (hash(v, u) - .5) * 2.2, cc = wd(pc, u + jx, v + jy), hl2 = 4.2 * (.9 + .2 * hash(u, v + 1)), hw2 = 3.1, rc = [wd(pc, u + jx - hl2 - 1, v + jy - hw2 - 1), wd(pc, u + jx + hl2 + 1, v + jy - hw2 - 1), wd(pc, u + jx + hl2 + 1, v + jy + hw2 + 1), wd(pc, u + jx - hl2 - 1, v + jy + hw2 + 1)];
-              if (!allIn(q, rc) || blockAt(cc[0], cc[1]) >= 0 || lakeNear(cc[0], cc[1], 6)) continue;
-              var cl = HC[Math.floor(hash(cc[0], cc[1]) * HC.length)]; ITM.push({ b: 4, x: cc[0], y: cc[1], a: pc.al, hl: hl2, hw: hw2, wh: 2.7, rh: 1.9, wc: cl[0], rc: cl[1], o: 0 }); total++; cnt++;
-            }
+          else if (g === 'rumah') { // satu atap segitiga sama sisi sepanjang sumbu utama (poligon panjang = perumahan satu baris)
+            var fr = fitBox(.92, false), rh0 = Math.min(9, fr.hw * 1.732);
+            ITM.push({ b: 4, x: fr.c[0], y: fr.c[1], a: pc.al, hl: fr.hl, hw: fr.hw, wh: 1.3, rh: rh0, wc: '#F3E7C9', rc: '#EE8A34', o: 0 });
+          } else if (g === 'kantor') { // ±4 lantai
+            rec.k = 'yard'; OGR.push(rec); var fk = fitBox(.84, false);
+            ITM.push({ b: 5, x: fk.c[0], y: fk.c[1], a: pc.al, hl: fk.hl, hw: fk.hw, wh: 14, rh: 0, wc: '#EEF1F3', rc: '#86AFCF', nm: nm || String(j.name).slice(0, 12), o: 0 });
+          } else if (g === 'ibadah') { // ±2 lantai, ikon agama di atap
+            rec.k = 'yard'; OGR.push(rec); var fi = fitBox(.84, true);
+            ITM.push({ b: 5, x: fi.c[0], y: fi.c[1], a: pc.al, hl: fi.hl, hw: fi.hw, wh: 7, rh: 0, wc: '#F5EFDD', rc: '#D9CFAE', ib: ob.ib(o, j), nm: '', o: 0 });
+          } else if (g === 'tower') { // segi empat mengerucut, 3 lantai
+            var ft = fitBox(.9, true);
+            ITM.push({ b: 4, x: ft.c[0], y: ft.c[1], a: pc.al, hl: ft.hl, hw: ft.hw, wh: 10.5, rh: 2.4, tp: .55, hip: true, wc: '#C7BDAC', rc: '#9B5A3C', o: 0 });
+          } else if (g === 'pabrik') { // ±3 lantai dengan cerobong dan asap
+            rec.k = 'yard'; OGR.push(rec); var fp = fitBox(.84, false), ch = Math.max(2, Math.min(fp.hl, fp.hw) * .16), cx0 = fp.hl * .55, cy0 = -fp.hw * .5, ca3 = Math.cos(pc.al), sa3 = Math.sin(pc.al);
+            ITM.push({ b: 5, x: fp.c[0], y: fp.c[1], a: pc.al, hl: fp.hl, hw: fp.hw, wh: 11, rh: 0, wc: '#E4DED2', rc: '#9AA3AB', nm: nm, o: 0 });
+            ITM.push({ b: 4, x: fp.c[0] + cx0 * ca3 - cy0 * sa3, y: fp.c[1] + cx0 * sa3 + cy0 * ca3, a: pc.al, hl: ch, hw: ch, wh: 28, rh: 0, tp: .8, wc: '#B5533C', rc: '#6E3A2A', smoke: true, o: 0 });
           }
         } else if (o.t === 'pt' && g === 'ibadah') {
           ITM.push({ b: 3, x: q[0][0], y: q[0][1], ib: ob.ib(o, j), r: 9, o: 0 });
@@ -311,6 +329,8 @@
           var bq = bbx(pts); BR.push({ q: pts, x0: bq.x0 - 8, x1: bq.x1 + 8, y0: bq.y0 - 8, y1: bq.y1 + 8 });
         }
       });
+      // tidak ada semak hiasan di atas atau dekat objek buatan
+      if (OBX.length) ITM = ITM.filter(function (t) { if (t.b !== 2) return true; return !OBX.some(function (r) { return t.x >= r[0] && t.x <= r[1] && t.y >= r[2] && t.y <= r[3]; }); });
     })();
     // ---- papan tanda titik ----
     function signs() {
@@ -463,20 +483,25 @@
       var frac = Math.min(1, (quick ? 700 : 3000) / Math.max(1, cnt)), sprites = treeSprites(), bush = bushSprites(), ti = 0;
       function drawBox(t) {
         var ca = Math.cos(t.a), sa2 = Math.sin(t.a), hl = t.hl, hw = t.hw, wh = t.wh, rh = t.rh, cc = P(t.x, t.y, wh), szpx = Math.max(hl, hw) * 2 * s * cc[2], k, i2;
-        if (cc[0] < -80 || cc[1] < -120 || cc[0] > W + 80 || cc[1] > H + 80 || szpx < 2) return;
+        if (cc[0] < -80 - szpx || cc[1] < -120 - szpx || cc[0] > W + 80 + szpx || cc[1] > H + 80 + szpx || szpx < 2) return;
         if (szpx < 6) { c.fillStyle = t.rc; c.fillRect(cc[0] - szpx * .45, cc[1] - szpx * .4, szpx * .9, szpx * .7); return; }
-        var cs2 = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(function (z) { return [t.x + z[0] * ca - z[1] * sa2, t.y + z[0] * sa2 + z[1] * ca]; }), B = cs2.map(function (z) { return P(z[0], z[1], 0); }), T = cs2.map(function (z) { return P(z[0], z[1], wh); }), faces = [], LT = [-.6, -.8];
+        var cs2 = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(function (z) { return [t.x + z[0] * ca - z[1] * sa2, t.y + z[0] * sa2 + z[1] * ca]; }), B = cs2.map(function (z) { return P(z[0], z[1], 0); }), tp = t.tp || 1, T = cs2.map(function (z) { return P(t.x + (z[0] - t.x) * tp, t.y + (z[1] - t.y) * tp, wh); }), faces = [], LT = [-.6, -.8];
         function lit(nx, ny, bonus) { var l = Math.hypot(nx, ny) || 1; return .64 + .36 * Math.max(0, (nx * LT[0] + ny * LT[1]) / l) + (bonus || 0); }
         function nrm(i3) { var a = cs2[i3], b = cs2[(i3 + 1) % 4], ex = b[0] - a[0], ey = b[1] - a[1]; return [ey, -ex]; }
         function face(pts, col, nx, ny, bonus) { var z = 0; pts.forEach(function (q) { z += 1 / q[2]; }); faces.push({ pts: pts, col: shade(col, Math.min(1.08, lit(nx, ny, bonus))), z: z / pts.length }); }
         for (i2 = 0; i2 < 4; i2++) { var nn = nrm(i2); face([B[i2], B[(i2 + 1) % 4], T[(i2 + 1) % 4], T[i2]], t.wc, nn[0], nn[1], 0); }
-        if (rh > 0) {
+        if (rh > 0 && t.hip) { // atap limas
+          var ap = P(t.x, t.y, wh + rh); for (i2 = 0; i2 < 4; i2++) { var nh = nrm(i2); face([T[i2], T[(i2 + 1) % 4], ap], t.rc, nh[0], nh[1], .1); }
+          face([T[0], T[1], T[2], T[3]], t.rc, LT[0], LT[1], 0);
+        } else if (rh > 0) {
           var ra = P(t.x - ca * hl, t.y - sa2 * hl, wh + rh), rb = P(t.x + ca * hl, t.y + sa2 * hl, wh + rh), n0 = nrm(0), n2 = nrm(2), n1 = nrm(1), n3 = nrm(3);
           face([T[3], T[0], ra], t.wc, n3[0], n3[1], 0); face([T[1], T[2], rb], t.wc, n1[0], n1[1], 0);
           face([T[0], T[1], rb, ra], t.rc, n0[0], n0[1], .12); face([T[2], T[3], ra, rb], t.rc, n2[0], n2[1], .12);
         } else face([T[0], T[1], T[2], T[3]], t.rc, LT[0], LT[1], .25);
         faces.sort(function (u, v) { return v.z - u.z; });
         c.lineJoin = 'round'; faces.forEach(function (f2) { c.beginPath(); f2.pts.forEach(function (q, i3) { if (i3) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fillStyle = f2.col; c.fill(); if (szpx > 14) { c.strokeStyle = 'rgba(60,40,20,.32)'; c.lineWidth = .9; c.stroke(); } });
+        if (t.ib && !quick && szpx > 16) { var ic = ibIcons()[t.ib] || ibIcons().umum, dz = Math.min(64, szpx * .55); c.drawImage(ic, cc[0] - dz / 2, cc[1] - dz / 2, dz, dz); }
+        if (t.smoke && !quick) { var pk = [[0, 3, 1], [1.4, 8, 1.35], [3, 13.5, 1.8]]; pk.forEach(function (u2, n2) { var sp2 = P(t.x + u2[0], t.y - u2[0] * .4, wh + u2[1]), rr2 = Math.max(2.5, 2.6 * u2[2] * s * sp2[2]); c.fillStyle = 'rgba(240,240,240,' + (.85 - n2 * .18) + ')'; c.strokeStyle = 'rgba(150,150,150,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(sp2[0], sp2[1], rr2, 0, 7); c.fill(); c.stroke(); }); }
         if (t.nm && !quick && szpx > 44) {
           var f3 = Math.max(8, Math.min(17, szpx * .17)); c.font = '600 ' + f3 + 'px ' + FONT; var tw = c.measureText(t.nm).width, mw = szpx * .92; if (tw > mw) { f3 *= mw / tw; c.font = '600 ' + f3 + 'px ' + FONT; }
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = Math.max(2, f3 * .22); c.strokeStyle = 'rgba(255,255,255,.92)'; c.fillStyle = '#3B4A57'; c.strokeText(t.nm, cc[0], cc[1]); c.fillText(t.nm, cc[0], cc[1]);
@@ -484,7 +509,8 @@
         void k;
       }
       function drawItem(t) {
-        if (t.o > frac || t.x < wx0 || t.x > wx1 || t.y < wy0 || t.y > wy1) return;
+        var mr = t.hl ? Math.max(t.hl, t.hw) + 4 : 0;
+        if (t.o > frac || t.x < wx0 - mr || t.x > wx1 + mr || t.y < wy0 - mr || t.y > wy1 + mr) return;
         if (t.b === 4 || t.b === 5) { drawBox(t); return; }
         if (t.b === 3) { p = P(t.x, t.y, 0); d = Math.max(14, Math.min(84, 20 * s * p[2])); if (p[0] < -d || p[1] < -d * 2 || p[0] > W + d || p[1] > H + d) return; c.drawImage(ibSprites()[t.ib] || ibSprites().umum, p[0] - d / 2, p[1] - d * .9, d, d); return; }
         p = P(t.x, t.y, 0); d = Math.max(3, Math.min(t.b ? 16 : 28, t.r * 2 * s * p[2])); if (p[0] < -d || p[1] < -d * 2 || p[0] > W + d || p[1] > H + d) return;

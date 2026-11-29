@@ -25,13 +25,15 @@
     return a;
   }
   // ---------- gaya 2.5D (v0.27.41) ----------
-  var GAYA = { '': 'Tanpa', rumah: 'Perumahan', kantor: 'Kantor', lapangan: 'Lapangan', ibadah: 'Tempat ibadah', jembatan: 'Jembatan' };
+  var GAYA = { '': 'Tanpa', rumah: 'Rumah', kantor: 'Kantor', lapangan: 'Lapangan', ibadah: 'Tempat ibadah', tower: 'Tower', pabrik: 'Pabrik', jembatan: 'Jembatan' };
   var IBD = [['masjid', 'Masjid'], ['gereja', 'Gereja'], ['pura', 'Pura'], ['vihara', 'Vihara'], ['umum', 'Umum']];
-  function gayaOpts(t) { return t === 'pg' ? ['', 'rumah', 'kantor', 'lapangan'] : (t === 'pt' ? ['', 'ibadah', 'jembatan'] : ['', 'jembatan']); }
+  function gayaOpts(t) { return t === 'pg' ? ['', 'rumah', 'kantor', 'lapangan', 'ibadah', 'tower', 'pabrik'] : (t === 'pt' ? ['', 'ibadah', 'jembatan'] : ['', 'jembatan']); }
   function gayaGuess(name) {
     var n = String(name || '').toLowerCase();
     if (/perumahan|pemukiman|permukiman|rumah|mess|barak/.test(n)) return 'rumah';
-    if (/kantor|bangunan|gudang|bengkel|pabrik|workshop|klinik|sekolah/.test(n)) return 'kantor';
+    if (/pabrik|pks\b/.test(n)) return 'pabrik';
+    if (/tower|menara/.test(n)) return 'tower';
+    if (/kantor|bangunan|gudang|bengkel|workshop|klinik|sekolah/.test(n)) return 'kantor';
     if (/lapangan/.test(n)) return 'lapangan';
     if (/ibadah|masjid|musola|mushola|surau|gereja|pura|vihara|klenteng/.test(n)) return 'ibadah';
     if (/jembatan/.test(n)) return 'jembatan';
@@ -117,7 +119,7 @@
   function draw() {
     var m = HA.map; if (!m) return;
     if (HA.objLayer) { try { m.removeLayer(HA.objLayer); } catch (e) {} HA.objLayer = null; }
-    if (S.settings.objShow === false || !objs().length || m.getZoom() < 15) return;
+    if (S.settings.blkOn === false || !objs().length || m.getZoom() < 15) return;
     var g = L.layerGroup(), b = m.getBounds().pad(0.2), n = 0;
     objs().forEach(function (ob) {
       var j = jBy(ob.j); if (!j || !ob.pts || !ob.pts.length || n > 500) return;
@@ -125,7 +127,8 @@
       if (ob.t === 'pt') {
         var mk = L.marker(ob.pts[0], { icon: L.divIcon({ className: '', html: '<div class="obPt" style="background:' + esc(j.col) + '">' + esc(String(j.sym || '').slice(0, 2)) + '</div>', iconSize: [24, 24] }), zIndexOffset: 300 }).addTo(g);
         mk.on('click', function (e) { L.DomEvent.stopPropagation(e); info(ob); });
-      } else if (ob.t === 'ln') L.polyline(ob.pts, { color: j.col, weight: 3.5, opacity: 0.95, interactive: false }).addTo(g);
+      } else if (ob.t === 'ln') { if (gayaOf(j)) L.polyline(ob.pts, { color: '#8A939B', weight: 6, opacity: 0.9, interactive: false }).addTo(g); L.polyline(ob.pts, { color: gayaOf(j) ? '#FFFFFF' : j.col, weight: gayaOf(j) ? 3.5 : 3.5, opacity: 0.95, interactive: false }).addTo(g); }
+      else if (gayaOf(j)) L.polygon(ob.pts, { color: '#8A939B', weight: 1.2, fillColor: '#FFFFFF', fillOpacity: 0.92, interactive: false }).addTo(g);
       else L.polygon(ob.pts, { color: j.col, weight: 2, fillColor: j.col, fillOpacity: j.pat && j.pat !== 'none' ? 0.2 : 0.4, dashArray: j.pat && j.pat !== 'none' ? '5 3' : null, interactive: false }).addTo(g);
     });
     g.addTo(m); HA.objLayer = g;
@@ -145,7 +148,6 @@
       '<button class="btn pri" id="obAdd" style="width:100%;height:52px">+ Tambah objek</button>' +
       '<button class="btn" id="obLs" style="width:100%;margin-top:8px">Daftar objek (' + objs().length + ')</button>' +
       '<label class="lbOn" style="margin-top:10px"><input type="checkbox" id="obOn"' + (on() ? ' checked' : '') + '> Ikut cetak (layer Objek di PDF, KML, GeoJSON)</label>' +
-      '<label class="lbOn" style="margin-top:6px"><input type="checkbox" id="obSh"' + (S.settings.objShow !== false ? ' checked' : '') + '> Tampil di peta</label>' +
       '<div class="h" style="margin-top:12px">JENIS</div><div class="lbList">' + js.map(function (j) {
         var nb = objs().filter(function (o) { return o.j === j.id; }).length;
         return '<div class="lbRow"><button type="button" class="lbIt" data-j="' + j.id + '">' + pv(j) + '<span class="lbNm"><b>' + esc(j.name) + '</b><span class="muted"> · ' + BENTUK[j.t] + ' · ' + nb + '</span></span></button></div>';
@@ -155,7 +157,6 @@
     $('obX').onclick = closeSheet; $('obBk').onclick = function () { HA.lyb.home(); };
     $('obAdd').onclick = pickJenis; $('obLs').onclick = function () { daftar(''); };
     $('obOn').onchange = function () { S.settings.objOn = this.checked; save(); };
-    $('obSh').onchange = function () { S.settings.objShow = this.checked; save(); draw(); };
     $('obNj').onclick = function () { jEdit(null); };
     $('sheet').querySelectorAll('[data-j]').forEach(function (e) { e.onclick = function () { jEdit(jBy(e.getAttribute('data-j'))); }; });
   }
@@ -297,5 +298,48 @@
     $('sheet').querySelectorAll('[data-o]').forEach(function (e) { e.onclick = function () { var o = objs().filter(function (x) { return x.id === e.getAttribute('data-o'); })[0]; if (o) info(o); }; });
   }
 
-  HA.obj = { open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy, gaya: gayaOf, ib: ibOf };
+  // ---------- objek siap pakai di Buat baru (v0.27.43) ----------
+  var TIPE = {
+    rumah: { name: 'Rumah', t: 'pg', col: '#EE8A34', g: 'rumah' }, lapangan: { name: 'Lapangan', t: 'pg', col: '#43A047', g: 'lapangan' },
+    kantor: { name: 'Kantor', t: 'pg', col: '#6D8FB0', g: 'kantor' }, ibadah: { name: 'Tempat ibadah', t: 'pg', col: '#8E24AA', g: 'ibadah' },
+    tower: { name: 'Tower', t: 'pg', col: '#9B5A3C', g: 'tower' }, pabrik: { name: 'Pabrik', t: 'pg', col: '#B5533C', g: 'pabrik' },
+    jembatan: { name: 'Jembatan', t: 'ln', col: '#757575', g: 'jembatan' }
+  };
+  function jenisOf(tp) {
+    var T = TIPE[tp], id = 'n_' + tp, r = jBy(id);
+    if (!r) { r = { id: id, name: T.name, t: T.t, col: T.col, pat: 'none', pc: '#000000', sym: T.name.charAt(0), g25: T.g }; jenis().push(r); save(); }
+    return r;
+  }
+  function cenOf(pts) { var a = 0, b = 0; pts.forEach(function (p) { a += p[0]; b += p[1]; }); return [a / pts.length, b / pts.length]; }
+  function pip(ll, pts) { var i, j, c = false; for (i = 0, j = pts.length - 1; i < pts.length; j = i++) { if (((pts[i][0] > ll[0]) !== (pts[j][0] > ll[0])) && (ll[1] < (pts[j][1] - pts[i][1]) * (ll[0] - pts[i][0]) / (pts[j][0] - pts[i][0]) + pts[i][1])) c = !c; } return c; }
+  function masterAt(ll) { var r = null; (S.settings.masters || []).forEach(function (m) { if (!r && m.pts && m.pts.length > 2 && pip(ll, m.pts)) r = m; }); return r; }
+  function pabrikOf(m) { return objs().filter(function (o) { var j = jBy(o.j); return o.t === 'pg' && o.pts && o.pts.length > 2 && gayaOf(j) === 'pabrik' && pip(cenOf(o.pts), m.pts); })[0] || null; }
+  // maksimal 1 pabrik per master (aturan wajib); '' = boleh
+  function canPlace(tp, pts) {
+    if (tp !== 'pabrik') return '';
+    var m = masterAt(cenOf(pts)); if (m && pabrikOf(m)) return 'Master ' + m.name + ' sudah punya pabrik. Hapus pabrik lama dulu';
+    return '';
+  }
+  function pabrikOff() { var m = HA.map ? masterAt([HA.map.getCenter().lat, HA.map.getCenter().lng]) : null; return m && pabrikOf(m) ? m : null; }
+  function ico(tp) {
+    var c = TIPE[tp].col, p = {
+      rumah: '<path d="M4 19 L16 6 L28 19 Z" fill="' + c + '"/>', lapangan: '<rect x="4" y="8" width="24" height="16" fill="none" stroke="' + c + '" stroke-width="2.5"/><circle cx="16" cy="16" r="4" fill="none" stroke="' + c + '" stroke-width="2"/>',
+      kantor: '<rect x="9" y="4" width="14" height="22" fill="' + c + '"/><path d="M12 8h2M18 8h2M12 13h2M18 13h2M12 18h2M18 18h2" stroke="#fff" stroke-width="2"/>', ibadah: '<path d="M6 26V16a10 10 0 0 1 20 0v10Z" fill="' + c + '"/>',
+      tower: '<path d="M10 27 L13 7 H19 L22 27 Z" fill="' + c + '"/>', pabrik: '<rect x="4" y="14" width="18" height="12" fill="' + c + '"/><rect x="21" y="5" width="5" height="21" fill="' + c + '"/><circle cx="25" cy="3.5" r="2.5" fill="#B9BEC4"/>',
+      jembatan: '<path d="M3 20 Q16 4 29 20" fill="none" stroke="' + c + '" stroke-width="3.5"/><path d="M3 22h26" stroke="' + c + '" stroke-width="3"/>'
+    }[tp];
+    return '<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">' + p + '</svg>';
+  }
+  function pick(cb) {
+    var off = pabrikOff(), ks = ['rumah', 'lapangan', 'kantor', 'ibadah', 'tower', 'pabrik', 'jembatan'];
+    openSheet('<div class="grab"></div><div class="bth"><div class="st">OBJEK</div><button class="btn" id="npX">Batal</button></div>' +
+      '<div class="muted" style="margin:4px 0 8px">Pilih jenis, poligon langsung muncul di tengah layar. Geser titiknya lalu Simpan.</div><div class="npG">' +
+      ks.map(function (k) { var dis = k === 'pabrik' && off; return '<button type="button" class="npB" data-k="' + k + '"' + (dis ? ' disabled' : '') + '>' + ico(k) + '<span>' + TIPE[k].name + (dis ? '<br><small>sudah ada</small>' : '') + '</span></button>'; }).join('') + '</div>');
+    $('npX').onclick = closeSheet;
+    $('sheet').querySelectorAll('[data-k]').forEach(function (e) { e.onclick = function () { closeSheet(); cb(e.getAttribute('data-k')); }; });
+  }
+  function created(tp, pts) {
+    var j = jenisOf(tp); noteSheet(null, { j: j.id, t: j.t, pts: pts });
+  }
+  HA.obj = { tipe: TIPE, pick: pick, created: created, canPlace: canPlace, open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy, gaya: gayaOf, ib: ibOf };
 })();
