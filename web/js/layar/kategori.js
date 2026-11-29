@@ -32,7 +32,10 @@
     var list = visible(), g = KM.lay = L.layerGroup().addTo(m);
     list.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).forEach(function (it) {
       var gy = HA.gyOf(it), col = gy.col, gar = gy.gar, w = gy.w;
-      if (it.t === 'pt') L.circleMarker(it.pts[0], { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1, interactive: false }).addTo(g);
+      if (it.t === 'pt') {
+        var mk = L.circleMarker(it.pts[0], { radius: it.name ? 11 : 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 1, interactive: !!it.name }).addTo(g);
+        if (it.name) mk.on('click', function (e) { L.DomEvent.stopPropagation(e); papanSheet(it); });
+      }
       else if (it.t === 'ln') L.polyline(it.pts, { color: col, weight: w || 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(g);
       else if (HA.tandaNoCat && HA.tandaNoCat(it) && !gar && HA.addHatch) { L.polygon(it.pts, { color: '#111', weight: 2.5, fillColor: HA.IVORY, fillOpacity: 0.8, interactive: false }).addTo(g); HA.addHatch(g, it.pts); }
       else L.polygon(it.pts, { color: col, weight: gar ? (w || 3) : 2.5, fill: !gar, fillColor: col, fillOpacity: gar ? 0 : opOf(it), interactive: false }).addTo(g);
@@ -40,6 +43,12 @@
     var n = list.length, oc = KM.only ? HA.tandaCatOf(KM.only) : null;
     if (KM.only && !oc) KM.only = null;
     $('katInfo').textContent = (KM.fillTap ? 'Ketuk isi: ' + HA.tandaBrush().name + ' \u00B7 ' : '') + (oc ? 'Hanya ' + oc.name + ' · ' : '') + (n ? n + ' tanda' + (KM.all ? ' · semua tanggal' : KM.range ? '' : ' pada tanggal ini') : (KM.all ? 'Belum ada tanda.' : KM.range ? 'Tidak ada tanda pada rentang ini.' : 'Belum ada tanda pada tanggal ini.'));
+  }
+  // papan (tanda titik bernama): ubah nama atau hapus dari peta Kategori
+  function papanSheet(it) {
+    HA.openSheet('<div class="grab"></div><div class="st">PAPAN</div><input type="text" id="ppNm" maxlength="8" value="' + esc(it.name) + '" style="width:100%;margin:8px 0"><div class="row"><button class="btn danger" id="ppDl" style="flex:1">Hapus</button><button class="btn pri" id="ppOk" style="flex:1">Simpan</button></div>');
+    $('ppOk').onclick = function () { var v = $('ppNm').value.replace(/\s+/g, ' ').trim().slice(0, 8); if (!v) { HA.toast('Isi nama papan'); return; } it.name = v; it.mod = Date.now(); HA.tandaSave(); HA.closeSheet(); draw(); };
+    $('ppDl').onclick = function () { HA.askConfirm('Hapus papan?', 'Papan ' + it.name + ' akan dihapus.', 'Hapus', function () { var items = HA.tandaData().items, k = items.indexOf(it); if (k >= 0) items.splice(k, 1); HA.tandaSave(); HA.closeSheet(); draw(); HA.toast('Papan dihapus'); }); };
   }
   function inkOn(hex) { var h = String(hex).replace('#', ''); if (h.length !== 6) return '#fff'; var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#111' : '#fff'; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

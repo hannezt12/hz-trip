@@ -1244,3 +1244,5 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .d5q{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:5}
 .d5qc{width:100%;background:var(--card,#1d2430);color:var(--tx,#fff);padding:14px;padding-bottom:max(env(safe-area-inset-bottom),64px);border-radius:18px 18px 0 0}
 .d5qt{font-weight:600;letter-spacing:.04em;margin-bottom:8px}.d5qc input{width:100%;margin-bottom:10px}.d5qr{display:flex;gap:8px}.d5qr .btn{flex:1;min-height:2.75rem}
+
+.d5b .btn{padding:0 4px;font-size:.875rem}

@@ -31,7 +31,7 @@
     'UBAH LUASAN': 'UBH.LSN', 'UBAH TANGGAL DAN WAKTU': 'UBH.TGL', 'UBAH KATEGORI': 'UBH.KAT', 'PUTARAN BARU?': 'PTR', 'CATATAN TANDA': 'CTT',
     'PERJALANAN': 'PJL', 'PERJALANAN BARU': 'PJL.BRU', 'UBAH PERJALANAN': 'PJL.UBH', 'TEMPAT BARU': 'TMP.BRU', 'UBAH TEMPAT': 'TMP.UBH', 'IMPOR GOOGLE TIMELINE': 'TMP.GTL',
     'VERSI SIMPANAN': 'VRS', 'PULIHKAN CADANGAN': 'CDG.PLH', 'BUAT CADANGAN DULU?': 'CDG.BRU', 'ISI DATA': 'LIN.KAT.ISI', 'SIMPAN': 'ISI.SMP', 'BUANG PERUBAHAN?': 'BPR',
-    'SIMPAN PERUBAHAN?': 'SPR', 'MENU EDITOR': 'EDT.MNU', 'TEKS': 'TKS', 'TITIK': 'TTK.EDT', 'PETA': 'SPD.PTA', 'LAPISAN: PILIH MASTER': 'LIN.KAT.LAP.PIL', 'IKON TANDA TITIK': 'TTK.IKN', 'SUSUN ULANG NOMOR': 'TTK.NMR'
+    'SIMPAN PERUBAHAN?': 'SPR', 'MENU EDITOR': 'EDT.MNU', 'TEKS': 'TKS', 'TITIK': 'TTK.EDT', 'PETA': 'SPD.PTA', 'PAPAN': 'PPN', 'LAPISAN: PILIH MASTER': 'LIN.KAT.LAP.PIL', 'IKON TANDA TITIK': 'TTK.IKN', 'SUSUN ULANG NOMOR': 'TTK.NMR'
   };
   var SETKEY = { jadwal: ['JDW', 'Jadwal dan rekam otomatis'], tempat: ['TMP', 'Tempat'], unit: ['UNT', 'Unit dan pengemudi'], peta: ['PTA', 'Peta'], data: ['DAT', 'Data'], latar: ['LTR', 'Perekaman latar belakang'], tampil: ['TMA', 'Tampilan'], tentang: ['TTG', 'Tentang'] };
 
