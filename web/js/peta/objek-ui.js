@@ -24,6 +24,24 @@
     }
     return a;
   }
+  // ---------- gaya 2.5D (v0.27.41) ----------
+  var GAYA = { '': 'Tanpa', rumah: 'Perumahan', kantor: 'Kantor', lapangan: 'Lapangan', ibadah: 'Tempat ibadah', jembatan: 'Jembatan' };
+  var IBD = [['masjid', 'Masjid'], ['gereja', 'Gereja'], ['pura', 'Pura'], ['vihara', 'Vihara'], ['umum', 'Umum']];
+  function gayaOpts(t) { return t === 'pg' ? ['', 'rumah', 'kantor', 'lapangan'] : (t === 'pt' ? ['', 'ibadah', 'jembatan'] : ['', 'jembatan']); }
+  function gayaGuess(name) {
+    var n = String(name || '').toLowerCase();
+    if (/perumahan|pemukiman|permukiman|rumah|mess|barak/.test(n)) return 'rumah';
+    if (/kantor|bangunan|gudang|bengkel|pabrik|workshop|klinik|sekolah/.test(n)) return 'kantor';
+    if (/lapangan/.test(n)) return 'lapangan';
+    if (/ibadah|masjid|musola|mushola|surau|gereja|pura|vihara|klenteng/.test(n)) return 'ibadah';
+    if (/jembatan/.test(n)) return 'jembatan';
+    return '';
+  }
+  function gayaOf(j) { if (!j) return ''; var g = j.g25 === undefined ? gayaGuess(j.name) : j.g25; return gayaOpts(j.t).indexOf(g) >= 0 ? g : ''; }
+  function ibOf(o, j) {
+    if (o && o.ib) return o.ib; var n = (((j && j.name) || '') + ' ' + ((o && o.note) || '')).toLowerCase();
+    if (/masjid|musola|mushola|surau/.test(n)) return 'masjid'; if (/gereja/.test(n)) return 'gereja'; if (/pura/.test(n)) return 'pura'; if (/vihara|klenteng/.test(n)) return 'vihara'; return 'umum';
+  }
   function objs() { return S.settings.obj || (S.settings.obj = []); }
   function jBy(id) { var r = null; jenis().forEach(function (j) { if (j.id === id) r = j; }); return r; }
   function on() { return S.settings.objOn !== false; }
@@ -147,6 +165,8 @@
     function body() {
       var h = '<input type="text" id="jeN" maxlength="30" placeholder="Nama jenis, mis. Bengkel" value="' + esc(d.name) + '" style="width:100%;margin-top:8px">' +
         '<div class="h" style="margin-top:10px">BENTUK</div><div class="seg" id="jeT">' + ['pt', 'ln', 'pg'].map(function (k) { return '<button data-v="' + k + '"' + (d.t === k ? ' class="on"' : '') + '>' + BENTUK[k] + '</button>'; }).join('') + '</div>' +
+        '<div class="h" style="margin-top:10px">GAYA 2.5D</div><div class="seg" id="jeG">' + gayaOpts(d.t).map(function (k) { var cur = d.g25 === undefined ? gayaGuess(d.name) : d.g25; if (gayaOpts(d.t).indexOf(cur) < 0) cur = ''; return '<button data-g="' + k + '"' + (cur === k ? ' class="on"' : '') + '>' + GAYA[k] + '</button>'; }).join('') + '</div>' +
+        '<div class="muted" style="margin-top:4px">Hanya mengubah tampilan di laman 2.5D.</div>' +
         '<div class="h" style="margin-top:10px">WARNA</div><div class="lbQ">' + PAL.map(function (c) { return '<button type="button" class="lbC' + (d.col === c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>'; }).join('') + '<input type="color" id="jeC" value="' + esc(d.col) + '"></div>';
       if (d.t === 'pt') h += '<div class="h" style="margin-top:10px">HURUF DI TITIK (1-2)</div><input type="text" id="jeS" maxlength="2" value="' + esc(d.sym) + '" style="width:100%">';
       if (d.t === 'pg') h += '<div class="h" style="margin-top:10px">POLA ARSIR</div><div class="lbQ">' + PATS.map(function (p) { return '<button type="button" class="btn sm' + (d.pat === p[0] ? ' pri' : '') + '" data-p="' + p[0] + '">' + p[1] + '</button>'; }).join('') + '</div>' +
@@ -158,6 +178,7 @@
         (nw ? '' : '<button class="btn danger" id="jeDel" style="width:100%;margin-top:10px">Hapus jenis</button>') + '<button class="btn" id="jeBk" style="width:100%;margin-top:8px">Batal</button>');
       $('jeN').oninput = function () { d.name = this.value; };
       $('jeT').onclick = function (e) { var b = e.target.closest && e.target.closest('button[data-v]'); if (b) { d.t = b.getAttribute('data-v'); keep(); } };
+      $('jeG').onclick = function (e) { var b = e.target.closest && e.target.closest('button[data-g]'); if (b) { d.g25 = b.getAttribute('data-g'); keep(); } };
       $('sheet').querySelectorAll('[data-c]').forEach(function (e) { e.onclick = function () { d.col = e.getAttribute('data-c'); keep(); }; });
       $('sheet').querySelectorAll('[data-pc]').forEach(function (e) { e.onclick = function () { d.pc = e.getAttribute('data-pc'); keep(); }; });
       $('sheet').querySelectorAll('[data-p]').forEach(function (e) { e.onclick = function () { d.pat = e.getAttribute('data-p'); keep(); }; });
@@ -168,6 +189,7 @@
         d.name = (d.name || '').trim(); if (!d.name) { toast('Isi nama jenis'); return; }
         if (d.t === 'pt' && !String(d.sym || '').trim()) d.sym = d.name.charAt(0).toUpperCase();
         if (jenis().some(function (x) { return x.id !== d.id && x.name.toLowerCase() === d.name.toLowerCase(); })) { toast('Nama sudah dipakai'); return; }
+        d.g25 = gayaOf(d);
         var changed = !nw && j.t !== d.t;
         if (nw) jenis().push(d); else jenis()[jenis().indexOf(j)] = d;
         if (changed) objs().forEach(function (o) { if (o.j === d.id && o.t !== d.t) o.j = ''; });
@@ -228,13 +250,15 @@
     var o = ob || nw, j = jBy(o.j), fit = j && o.t === j.t;
     openSheet('<div class="grab"></div><div class="bth"><div class="st">' + (ob ? 'EDIT OBJEK' : 'OBJEK BARU') + '</div><button class="btn pri" id="onS">Simpan</button></div>' +
       '<div class="h" style="margin-top:8px">JENIS</div><select id="onJ" style="width:100%">' + jenis().filter(function (x) { return x.t === o.t; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === o.j ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-      '<div class="h" style="margin-top:10px">CATATAN</div><textarea id="onN" rows="3" maxlength="200" placeholder="Catatan sendiri, mis. Bengkel Div 2" style="width:100%">' + esc(o.note || '') + '</textarea>' +
+      '<div id="onIw" style="display:' + (gayaOf(j) === 'ibadah' ? 'block' : 'none') + '"><div class="h" style="margin-top:10px">SUBJENIS TEMPAT IBADAH</div><select id="onI" style="width:100%">' + IBD.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === ibOf(o, j) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="h" style="margin-top:10px">CATATAN</div><textarea id="onN" rows="3" maxlength="200" placeholder="Catatan sendiri, mis. Kantor Div 2 (nama di atap maks 12 huruf)" style="width:100%">' + esc(o.note || '') + '</textarea>' +
       '<div class="muted" style="margin-top:6px">' + esc(sizeTxt(o)) + '</div>' +
       '<button class="btn" id="onC" style="width:100%;margin-top:10px">' + (ob ? 'Batal' : 'Buang') + '</button>');
     void fit;
+    $('onJ').onchange = function () { $('onIw').style.display = gayaOf(jBy(this.value)) === 'ibadah' ? 'block' : 'none'; };
     $('onC').onclick = function () { if (ob) info(ob); else home(); };
     $('onS').onclick = function () {
-      o.j = $('onJ').value; o.note = $('onN').value.trim();
+      o.j = $('onJ').value; o.note = $('onN').value.trim(); if (gayaOf(jBy(o.j)) === 'ibadah') o.ib = $('onI').value; else delete o.ib;
       if (!ob) { o.id = 'o' + Date.now().toString(36); o.ts = Date.now(); objs().push(o); }
       save(); draw(); toast('Objek tersimpan'); if (ob) info(ob); else home();
     };
@@ -273,5 +297,5 @@
     $('sheet').querySelectorAll('[data-o]').forEach(function (e) { e.onclick = function () { var o = objs().filter(function (x) { return x.id === e.getAttribute('data-o'); })[0]; if (o) info(o); }; });
   }
 
-  HA.obj = { open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy };
+  HA.obj = { open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy, gaya: gayaOf, ib: ibOf };
 })();
