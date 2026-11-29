@@ -138,7 +138,7 @@
       var age = ageInfo(b), fl = [], seen = {};
       try { (HA.BT && HA.BT.itemsOf ? HA.BT.itemsOf(b) : []).forEach(function (it) { if (HA.tandaNoCat(it)) return; var k = it.cat; if (seen[k]) return; seen[k] = 1; var ci = HA.tandaCatInfo(it); fl.push({ col: ci.col, name: ci.name }); }); } catch (e) {}
       fl.sort(function (u, v) { return u.name < v.name ? -1 : 1; });
-      return { b: b, q: q, x0: x0, x1: x1, y0: y0, y1: y1, cx: cx, ya: sp[0], yb: sp[1], col: age.col, rows: age.rows, h: age.h, dir: +b.dir || 0, nm: String(b.name == null ? '' : b.name).replace(/\s+/g, '').slice(0, 6), ar: a < 10 ? a.toFixed(1) : String(Math.round(a)), fl: fl };
+      return { b: b, q: q, x0: x0, x1: x1, y0: y0, y1: y1, cx: cx, ya: sp[0], yb: sp[1], col: age.col, rows: age.rows, h: age.h, dir: +b.dir || 0, rs: +b.sp || +S.settings.rowSp || 1.5, nm: String(b.name == null ? '' : b.name).replace(/\s+/g, '').slice(0, 6), ar: a < 10 ? a.toFixed(1) : String(Math.round(a)), fl: fl };
     });
     G.sort(function (a, b) { return (a.y0 + a.y1) - (b.y0 + b.y1); });
     G.forEach(function (g) { g.rq = roundRing(g.q, Math.max(2.5, Math.min(18, Math.min(g.x1 - g.x0, g.y1 - g.y0) * .2))); });
@@ -501,10 +501,11 @@
         path(T, 0, 0); c.fillStyle = g.col; c.fill();
         if (g.px < 7) return;
         c.save(); path(T, 0, 0); c.clip();
-        if (!quick && g.rows) {
-          var ctr = P(g.cx, (g.y0 + g.y1) / 2, g.h), ex = P(g.cx + Math.cos(g.dir * Math.PI / 180) * 20, (g.y0 + g.y1) / 2 - Math.sin(g.dir * Math.PI / 180) * 20, g.h), dx = ex[0] - ctr[0], dy = ex[1] - ctr[1], dl = Math.hypot(dx, dy) || 1, nx = -dy / dl, ny = dx / dl, L = g.px * 1.6 + 40, spc = Math.max(4, Math.min(9, s * 2.2 * g.fc));
-          dx /= dl; dy /= dl; c.strokeStyle = 'rgba(150,195,110,.65)'; c.lineWidth = Math.max(2, spc * .5); c.beginPath();
-          for (j = -L / spc; j < L / spc; j++) { c.moveTo(ctr[0] + nx * j * spc - dx * L, ctr[1] + ny * j * spc - dy * L); c.lineTo(ctr[0] + nx * j * spc + dx * L, ctr[1] + ny * j * spc + dy * L); } c.stroke();
+        if (!quick && g.rows) { // larikan jarang: 1 garis tiap 25 lajur (jarak lajur blok x 25), lurus di dunia
+          var spW = 25 * (g.rs || 1.5), rd = Math.hypot(g.x1 - g.x0, g.y1 - g.y0) / 2, kn = Math.min(120, Math.ceil(rd / spW)), dr = g.dir * Math.PI / 180, vx = Math.cos(dr), vy = -Math.sin(dr), ux = -vy, uy = vx, mx = g.cx, my = (g.y0 + g.y1) / 2;
+          c.strokeStyle = 'rgba(150,195,110,.7)'; c.lineWidth = Math.max(1.8, Math.min(5, 1.1 * s * g.fc)); c.beginPath();
+          for (j = -kn; j <= kn; j++) { var ox = mx + ux * j * spW, oy = my + uy * j * spW, p1 = P(ox - vx * rd, oy - vy * rd, g.h), p2 = P(ox + vx * rd, oy + vy * rd, g.h); c.moveTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]); }
+          c.stroke();
         }
         if (g.ln) g.ln.forEach(function (r) { // jalan bantu dan drainase di atas blok, cekung
           var pts = r.pts.map(function (q) { return P(q[0], q[1], g.hh); });
