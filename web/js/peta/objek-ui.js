@@ -247,42 +247,67 @@
       });
     });
   }
-  function noteSheet(ob, nw) {
-    var o = ob || nw, j = jBy(o.j), fit = j && o.t === j.t;
+  // ---------- sunting objek: ketuk objek di peta -> info (Edit) -> Edit (Poligon, Simpan, Batal) ----------
+  function rnd(pts) { return pts.map(function (p) { return [+(+p[0]).toFixed(7), +(+p[1]).toFixed(7)]; }); }
+  function noteSheet(ob, nw, st) {
+    var o = ob || nw, d = st || { j: o.j, note: o.note || '', ib: o.ib, pts: o.pts.map(function (p) { return p.slice(); }) }, j = jBy(d.j);
+    var tmp = { t: o.t, pts: d.pts };
     openSheet('<div class="grab"></div><div class="bth"><div class="st">' + (ob ? 'EDIT OBJEK' : 'OBJEK BARU') + '</div><button class="btn pri" id="onS">Simpan</button></div>' +
-      '<div class="h" style="margin-top:8px">JENIS</div><select id="onJ" style="width:100%">' + jenis().filter(function (x) { return x.t === o.t; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === o.j ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-      '<div id="onIw" style="display:' + (gayaOf(j) === 'ibadah' ? 'block' : 'none') + '"><div class="h" style="margin-top:10px">SUBJENIS TEMPAT IBADAH</div><select id="onI" style="width:100%">' + IBD.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === ibOf(o, j) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
-      '<div class="h" style="margin-top:10px">CATATAN</div><textarea id="onN" rows="3" maxlength="200" placeholder="Catatan sendiri, mis. Kantor Div 2 (nama di atap maks 12 huruf)" style="width:100%">' + esc(o.note || '') + '</textarea>' +
-      '<div class="muted" style="margin-top:6px">' + esc(sizeTxt(o)) + '</div>' +
-      '<button class="btn" id="onC" style="width:100%;margin-top:10px">' + (ob ? 'Batal' : 'Buang') + '</button>');
-    void fit;
+      '<div class="h" style="margin-top:8px">JENIS</div><select id="onJ" style="width:100%">' + jenis().filter(function (x) { return x.t === o.t; }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.j ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+      '<div id="onIw" style="display:' + (gayaOf(j) === 'ibadah' ? 'block' : 'none') + '"><div class="h" style="margin-top:10px">SUBJENIS TEMPAT IBADAH</div><select id="onI" style="width:100%">' + IBD.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === ibOf({ ib: d.ib, note: d.note }, j) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
+      '<div class="h" style="margin-top:10px">CATATAN</div><textarea id="onN" rows="3" maxlength="200" placeholder="Catatan sendiri, mis. Kantor Div 2 (nama di atap maks 12 huruf)" style="width:100%">' + esc(d.note) + '</textarea>' +
+      '<div class="h" style="margin-top:10px">BENTUK</div><div class="muted" style="margin:2px 0 6px">' + esc(sizeTxt(tmp)) + (st && st.moved ? ' · sudah diubah, belum disimpan' : '') + '</div>' +
+      '<button class="btn" id="onP" style="width:100%">' + (o.t === 'pt' ? 'Pindahkan titik' : 'Edit poligon') + '</button>' +
+      (ob ? '<button class="btn danger" id="onD" style="width:100%;margin-top:8px">Hapus objek</button>' : '') +
+      '<button class="btn" id="onC" style="width:100%;margin-top:8px">' + (ob ? 'Batal' : 'Buang') + '</button>');
+    function rd() { d.j = $('onJ').value; d.note = $('onN').value.trim(); if (gayaOf(jBy(d.j)) === 'ibadah') d.ib = $('onI').value; else d.ib = undefined; }
     $('onJ').onchange = function () { $('onIw').style.display = gayaOf(jBy(this.value)) === 'ibadah' ? 'block' : 'none'; };
     $('onC').onclick = function () { if (ob) info(ob); else home(); };
+    $('onP').onclick = function () {
+      rd(); closeSheet();
+      needMap(function () {
+        var m = HA.map;
+        if (o.t === 'pt') {
+          var el = bar('Ketuk peta untuk memindahkan', function () { m.off('click', tap); noteSheet(ob, nw, d); });
+          function tap(e) { el.remove(); m.off('click', tap); d.pts = [[+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)]]; d.moved = true; noteSheet(ob, nw, d); }
+          m.on('click', tap); return;
+        }
+        var b = bb(d.pts); m.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: [80, 80], maxZoom: Math.max(m.getZoom(), 18) });
+        HA.editPoly(d.pts, o.t === 'pg', function (res) { if (res) { d.pts = rnd(res); d.moved = true; } noteSheet(ob, nw, d); });
+      });
+    };
+    if ($('onD')) $('onD').onclick = function () { rd(); HA.askConfirm('Hapus objek ini?', (j ? j.name : 'Objek') + (d.note ? ' · ' + d.note : ''), 'Hapus', function () { S.settings.obj = objs().filter(function (x) { return x !== ob; }); save(); draw(); closeSheet(); toast('Objek dihapus'); }); };
     $('onS').onclick = function () {
-      o.j = $('onJ').value; o.note = $('onN').value.trim(); if (gayaOf(jBy(o.j)) === 'ibadah') o.ib = $('onI').value; else delete o.ib;
+      rd();
+      if (!d.pts || d.pts.length < (o.t === 'pg' ? 3 : (o.t === 'ln' ? 2 : 1))) { toast('Bentuk belum lengkap'); return; }
+      o.j = d.j; o.note = d.note; o.pts = rnd(d.pts); if (d.ib) o.ib = d.ib; else delete o.ib;
       if (!ob) { o.id = 'o' + Date.now().toString(36); o.ts = Date.now(); objs().push(o); }
-      save(); draw(); toast('Objek tersimpan'); if (ob) info(ob); else home();
+      save(); draw(); toast('Objek tersimpan'); if (ob) { info(ob); } else home();
     };
   }
   function info(ob) {
-    var j = jBy(ob.j);
-    openSheet('<div class="grab"></div><div class="bth"><div class="st">' + esc((j ? j.name : 'Objek').toUpperCase()) + '</div><button class="btn pri" id="ioX">Tutup</button></div>' +
-      '<div class="muted" style="margin:6px 0">' + BENTUK[ob.t] + ' · ' + esc(sizeTxt(ob)) + '</div>' + (ob.note ? '<div class="card">' + esc(ob.note) + '</div>' : '<div class="muted">Tanpa catatan.</div>') +
-      '<button class="btn" id="ioK" style="width:100%;margin-top:10px">Ke peta</button>' +
-      '<div class="row" style="gap:6px;margin-top:8px"><button class="btn" id="ioE" style="flex:1">Catatan / jenis</button><button class="btn" id="ioB" style="flex:1">Ubah bentuk</button></div>' +
-      '<button class="btn danger" id="ioD" style="width:100%;margin-top:8px">Hapus objek</button>');
+    var j = jBy(ob.j), g = gayaOf(j);
+    openSheet('<div class="grab"></div><div class="bth"><div class="st">' + esc((j ? j.name : 'Objek').toUpperCase()) + '</div><button class="btn" id="ioX">Tutup</button></div>' +
+      '<div class="muted" style="margin:6px 0">' + BENTUK[ob.t] + ' · ' + esc(sizeTxt(ob)) + (g === 'ibadah' ? ' · ' + esc((IBD.filter(function (x) { return x[0] === ibOf(ob, j); })[0] || ['', ''])[1]) : '') + '</div>' + (ob.note ? '<div class="card">' + esc(ob.note) + '</div>' : '<div class="muted">Tanpa catatan.</div>') +
+      '<div class="row" style="gap:6px;margin-top:10px"><button class="btn pri" id="ioE" style="flex:1">Edit</button><button class="btn" id="ioK" style="flex:1">Ke peta</button></div>');
+    HA.onSheetClose = function () { HA.onSheetClose = null; };
     $('ioX').onclick = closeSheet;
     $('ioK').onclick = function () { closeSheet(); needMap(function () { var b = bb(ob.pts); if (ob.t === 'pt') HA.map.setView(ob.pts[0], Math.max(HA.map.getZoom(), 18)); else HA.map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: [50, 50], maxZoom: 19 }); }); };
     $('ioE').onclick = function () { noteSheet(ob); };
-    $('ioB').onclick = function () {
-      closeSheet();
-      needMap(function () {
-        var m = HA.map;
-        if (ob.t === 'pt') { var el = bar('Ketuk peta untuk memindahkan', function () { m.off('click', tap); info(ob); }); function tap(e) { el.remove(); m.off('click', tap); ob.pts = [[+e.latlng.lat.toFixed(7), +e.latlng.lng.toFixed(7)]]; save(); draw(); info(ob); } m.on('click', tap); return; }
-        HA.editPoly(ob.pts, ob.t === 'pg', function (res) { if (res) { ob.pts = res.map(function (p) { return [+(+p[0]).toFixed(7), +(+p[1]).toFixed(7)]; }); save(); draw(); } info(ob); });
-      });
-    };
-    $('ioD').onclick = function () { HA.askConfirm('Hapus objek ini?', (j ? j.name : 'Objek') + (ob.note ? ' · ' + ob.note : ''), 'Hapus', function () { S.settings.obj = objs().filter(function (x) { return x !== ob; }); save(); draw(); daftar(''); }); };
+  }
+  // objek yang terketuk di peta (poligon: di dalam; garis: dalam 14 px); terkecil lebih dulu
+  function hitAt(ll) {
+    var m = HA.map; if (!m || !on() || S.settings.blkOn === false || m.getZoom() < 15) return null;
+    var cp = m.latLngToContainerPoint(ll), best = null, bs = 1e18;
+    objs().forEach(function (o) {
+      var j = jBy(o.j); if (!j || !o.pts || !o.pts.length) return;
+      if (o.t === 'pg') { if (o.pts.length > 2 && pip([ll.lat, ll.lng], o.pts)) { var q = bb(o.pts), sz = (q[2] - q[0]) * (q[3] - q[1]); if (sz < bs) { bs = sz; best = o; } } }
+      else if (o.t === 'ln') {
+        var k, dd = 1e9; for (k = 1; k < o.pts.length; k++) { var a = m.latLngToContainerPoint(o.pts[k - 1]), b2 = m.latLngToContainerPoint(o.pts[k]), dx = b2.x - a.x, dy = b2.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((cp.x - a.x) * dx + (cp.y - a.y) * dy) / l2)) : 0; dd = Math.min(dd, Math.hypot(cp.x - a.x - t * dx, cp.y - a.y - t * dy)); }
+        if (dd <= 14 && dd < bs) { bs = dd - 1e17; best = o; }
+      }
+    });
+    return best;
   }
   function daftar(q) {
     var ql = String(q || '').toLowerCase(), col = new Intl.Collator('id', { numeric: true });
@@ -341,5 +366,5 @@
   function created(tp, pts) {
     var j = jenisOf(tp); noteSheet(null, { j: j.id, t: j.t, pts: pts });
   }
-  HA.obj = { tipe: TIPE, pick: pick, created: created, canPlace: canPlace, open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy, gaya: gayaOf, ib: ibOf };
+  HA.obj = { tipe: TIPE, pick: pick, created: created, canPlace: canPlace, open: home, jenis: jenis, objs: objs, on: on, drawPdf: drawPdf, geoFeatures: geoFeatures, kmlFolder: kmlFolder, draw: draw, jBy: jBy, gaya: gayaOf, ib: ibOf, hitAt: hitAt, info: info };
 })();

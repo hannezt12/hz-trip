@@ -287,7 +287,7 @@
       ob.objs().forEach(function (o) {
         var j = ob.jBy(o.j); if (!j || !o.pts || !o.pts.length) return; var g = ob.gaya(j); if (!g) return;
         var q = o.pts.map(toXY), bb2 = bbx(q); if (bb2.x1 < BX0 - 300 || bb2.x0 > BX1 + 300 || bb2.y1 < BY0 - 300 || bb2.y0 > BY1 + 300) return;
-        var nm = String(o.note || '').split('\n')[0].trim().slice(0, 12); OBX.push([bb2.x0 - 16, bb2.x1 + 16, bb2.y0 - 16, bb2.y1 + 16]);
+        var nm = String(o.note || '').split('\n')[0].trim().slice(0, 12); var xm = g === 'lapangan' ? 70 : 32; OBX.push([bb2.x0 - xm, bb2.x1 + xm, bb2.y0 - xm, bb2.y1 + xm]);
         if (o.t === 'pg' && q.length > 2) {
           var pc = pca(q), rec = { q: q, x0: bb2.x0, x1: bb2.x1, y0: bb2.y0, y1: bb2.y1, ob: pc };
           function fitBox(f0, sq) { // kotak pas di dalam poligon menurut sumbu utama
@@ -302,17 +302,17 @@
             ITM.push({ b: 4, x: fr.c[0], y: fr.c[1], a: pc.al, hl: fr.hl, hw: fr.hw, wh: 1.3, rh: rh0, wc: '#F3E7C9', rc: '#EE8A34', o: 0 });
           } else if (g === 'kantor') { // ±4 lantai
             rec.k = 'yard'; OGR.push(rec); var fk = fitBox(.84, false);
-            ITM.push({ b: 5, x: fk.c[0], y: fk.c[1], a: pc.al, hl: fk.hl, hw: fk.hw, wh: 14, rh: 0, wc: '#EEF1F3', rc: '#86AFCF', nm: nm || String(j.name).slice(0, 12), o: 0 });
+            ITM.push({ b: 5, x: fk.c[0], y: fk.c[1], a: pc.al, hl: fk.hl, hw: fk.hw, wh: 21, rh: 0, wc: '#EEF1F3', rc: '#86AFCF', nm: nm || String(j.name).slice(0, 12), o: 0 });
           } else if (g === 'ibadah') { // ±2 lantai, ikon agama di atap
             rec.k = 'yard'; OGR.push(rec); var fi = fitBox(.84, true);
             ITM.push({ b: 5, x: fi.c[0], y: fi.c[1], a: pc.al, hl: fi.hl, hw: fi.hw, wh: 7, rh: 0, wc: '#F5EFDD', rc: '#D9CFAE', ib: ob.ib(o, j), nm: '', o: 0 });
           } else if (g === 'tower') { // segi empat mengerucut, 3 lantai
             var ft = fitBox(.9, true);
-            ITM.push({ b: 4, x: ft.c[0], y: ft.c[1], a: pc.al, hl: ft.hl, hw: ft.hw, wh: 10.5, rh: 2.4, tp: .55, hip: true, wc: '#C7BDAC', rc: '#9B5A3C', o: 0 });
+            ITM.push({ b: 4, x: ft.c[0], y: ft.c[1], a: pc.al, hl: ft.hl, hw: ft.hw, wh: 21, rh: 4, tp: .55, hip: true, wc: '#FF4B1F', rc: '#FFD60A', o: 0 });
           } else if (g === 'pabrik') { // ±3 lantai dengan cerobong dan asap
             rec.k = 'yard'; OGR.push(rec); var fp = fitBox(.84, false), ch = Math.max(2, Math.min(fp.hl, fp.hw) * .16), cx0 = fp.hl * .55, cy0 = -fp.hw * .5, ca3 = Math.cos(pc.al), sa3 = Math.sin(pc.al);
-            ITM.push({ b: 5, x: fp.c[0], y: fp.c[1], a: pc.al, hl: fp.hl, hw: fp.hw, wh: 11, rh: 0, wc: '#E4DED2', rc: '#9AA3AB', nm: nm, o: 0 });
-            ITM.push({ b: 4, x: fp.c[0] + cx0 * ca3 - cy0 * sa3, y: fp.c[1] + cx0 * sa3 + cy0 * ca3, a: pc.al, hl: ch, hw: ch, wh: 28, rh: 0, tp: .8, wc: '#B5533C', rc: '#6E3A2A', smoke: true, o: 0 });
+            ITM.push({ b: 5, x: fp.c[0], y: fp.c[1], a: pc.al, hl: fp.hl, hw: fp.hw, wh: 35, rh: 0, wc: '#E4DED2', rc: '#9AA3AB', nm: nm, o: 0 });
+            ITM.push({ b: 4, x: fp.c[0] + cx0 * ca3 - cy0 * sa3, y: fp.c[1] + cx0 * sa3 + cy0 * ca3, a: pc.al, hl: ch, hw: ch, wh: 52, rh: 0, tp: .8, wc: '#B5533C', rc: '#6E3A2A', smoke: true, o: 0 });
           }
         } else if (o.t === 'pt' && g === 'ibadah') {
           ITM.push({ b: 3, x: q[0][0], y: q[0][1], ib: ob.ib(o, j), r: 9, o: 0 });
@@ -501,7 +501,7 @@
         faces.sort(function (u, v) { return v.z - u.z; });
         c.lineJoin = 'round'; faces.forEach(function (f2) { c.beginPath(); f2.pts.forEach(function (q, i3) { if (i3) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fillStyle = f2.col; c.fill(); if (szpx > 14) { c.strokeStyle = 'rgba(60,40,20,.32)'; c.lineWidth = .9; c.stroke(); } });
         if (t.ib && !quick && szpx > 16) { var ic = ibIcons()[t.ib] || ibIcons().umum, dz = Math.min(64, szpx * .55); c.drawImage(ic, cc[0] - dz / 2, cc[1] - dz / 2, dz, dz); }
-        if (t.smoke && !quick) { var pk = [[0, 3, 1], [1.4, 8, 1.35], [3, 13.5, 1.8]]; pk.forEach(function (u2, n2) { var sp2 = P(t.x + u2[0], t.y - u2[0] * .4, wh + u2[1]), rr2 = Math.max(2.5, 2.6 * u2[2] * s * sp2[2]); c.fillStyle = 'rgba(240,240,240,' + (.85 - n2 * .18) + ')'; c.strokeStyle = 'rgba(150,150,150,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(sp2[0], sp2[1], rr2, 0, 7); c.fill(); c.stroke(); }); }
+        if (t.smoke && !quick) { var pk = [[0, 4, 1.2], [1.8, 11, 1.7], [4, 19, 2.3]]; pk.forEach(function (u2, n2) { var sp2 = P(t.x + u2[0], t.y - u2[0] * .4, wh + u2[1]), rr2 = Math.max(2.5, 2.6 * u2[2] * s * sp2[2]); c.fillStyle = 'rgba(240,240,240,' + (.85 - n2 * .18) + ')'; c.strokeStyle = 'rgba(150,150,150,.35)'; c.lineWidth = 1; c.beginPath(); c.arc(sp2[0], sp2[1], rr2, 0, 7); c.fill(); c.stroke(); }); }
         if (t.nm && !quick && szpx > 44) {
           var f3 = Math.max(8, Math.min(17, szpx * .17)); c.font = '600 ' + f3 + 'px ' + FONT; var tw = c.measureText(t.nm).width, mw = szpx * .92; if (tw > mw) { f3 *= mw / tw; c.font = '600 ' + f3 + 'px ' + FONT; }
           c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = Math.max(2, f3 * .22); c.strokeStyle = 'rgba(255,255,255,.92)'; c.fillStyle = '#3B4A57'; c.strokeText(t.nm, cc[0], cc[1]); c.fillText(t.nm, cc[0], cc[1]);
