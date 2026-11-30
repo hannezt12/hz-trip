@@ -330,7 +330,8 @@
         }
       });
       // tidak ada semak hiasan di atas atau dekat objek buatan
-      if (OBX.length) ITM = ITM.filter(function (t) { if (t.b !== 2) return true; return !OBX.some(function (r) { return t.x >= r[0] && t.x <= r[1] && t.y >= r[2] && t.y <= r[3]; }); });
+      if (OBX.length) DB = DB.filter(function (d) { return !OBX.some(function (r) { return d.x1 >= r[0] - 50 && d.x0 <= r[1] + 50 && d.y1 >= r[2] - 50 && d.y0 <= r[3] + 50; }); });
+    if (OBX.length) ITM = ITM.filter(function (t) { if (t.b !== 2) return true; return !OBX.some(function (r) { return t.x >= r[0] && t.x <= r[1] && t.y >= r[2] && t.y <= r[3]; }); });
     })();
     // ---- papan tanda titik ----
     function signs() {
@@ -565,7 +566,7 @@
           c.font = '600 ' + (f * .8) + 'px ' + FONT; c.strokeText(g.ar, cx, yc + f * .5); c.fillText(g.ar, cx, yc + f * .5);
         }
       });
-      c.font = '600 12px ' + FONT; c.fillStyle = '#5B93B3'; LK.forEach(function (l) { if (!l.nm) return; var q = l.q, a = 0, b = 0; q.forEach(function (v) { a += v[0]; b += v[1]; }); a /= q.length; b /= q.length; var pp = P(a, b, 0); if (pp[0] > 0 && pp[0] < W && pp[1] > 0 && pp[1] < H) c.fillText(l.nm, pp[0], pp[1]); });
+      c.font = '600 12px ' + FONT;
       SG.forEach(function (sg) {
         var pp = P(sg.x, sg.y, 0), px2 = pp[0], py2 = pp[1]; sg.hb = null; if (px2 < -40 || py2 < -50 || px2 > W + 40 || py2 > H + 20) return;
         var k2 = Math.max(.75, Math.min(1.3, pp[2])), fs = 11 * k2, bh = 18 * k2, ph = 14 * k2; c.font = '600 ' + fs + 'px ' + FONT; var bw = Math.max(34 * k2, c.measureText(sg.nm).width + 14 * k2); sg.hb = [px2 - bw / 2, py2 - ph - bh, bw, bh + ph];
