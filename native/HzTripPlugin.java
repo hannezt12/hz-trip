@@ -240,6 +240,95 @@ public class HzTripPlugin extends Plugin {
         return o;
     }
 
+    /** Pengenal perangkat untuk berkas lokasi: ANDROID_ID dan seri ponsel (Build.MODEL). */
+    @PluginMethod
+    public void perangkat(PluginCall call) {
+        JSObject o = new JSObject();
+        String id = "";
+        try {
+            String v = Settings.Secure.getString(getContext().getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (v != null) id = v;
+        } catch (Exception ignored) {
+        }
+        o.put("dev", id);
+        o.put("seri", android.os.Build.MODEL == null ? "" : android.os.Build.MODEL);
+        call.resolve(o);
+    }
+
+    private static boolean lokMock(android.location.Location l) {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31) return l.isMock();
+            return l.isFromMockProvider();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Satu lokasi GPS (terbaik dalam maks 12 detik) beserta tanda lokasi palsu (mock). */
+    @PluginMethod
+    public void lokasiSekali(final PluginCall call) {
+        final Context ctx = getContext();
+        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            call.reject("Izin lokasi belum diberikan");
+            return;
+        }
+        final android.location.LocationManager lm = (android.location.LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null || !lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)) {
+            call.reject("GPS mati");
+            return;
+        }
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final boolean[] done = new boolean[1];
+        final boolean[] mock = new boolean[1];
+        final android.location.Location[] best = new android.location.Location[1];
+        final android.location.LocationListener[] ls = new android.location.LocationListener[1];
+        final Runnable[] fin = new Runnable[1];
+        fin[0] = new Runnable() {
+            public void run() {
+                if (done[0]) return;
+                done[0] = true;
+                try {
+                    lm.removeUpdates(ls[0]);
+                } catch (Exception ignored) {
+                }
+                h.removeCallbacksAndMessages(null);
+                if (best[0] == null) {
+                    call.reject("Lokasi belum didapat");
+                    return;
+                }
+                JSObject o = new JSObject();
+                o.put("lat", best[0].getLatitude());
+                o.put("lng", best[0].getLongitude());
+                o.put("acc", (double) best[0].getAccuracy());
+                o.put("mock", mock[0] ? 1 : 0);
+                call.resolve(o);
+            }
+        };
+        ls[0] = new android.location.LocationListener() {
+            public void onLocationChanged(android.location.Location l) {
+                if (lokMock(l)) mock[0] = true;
+                if (best[0] == null || l.getAccuracy() < best[0].getAccuracy()) best[0] = l;
+                if (l.getAccuracy() <= 15f) fin[0].run();
+            }
+
+            public void onStatusChanged(String p, int st, android.os.Bundle b) {
+            }
+
+            public void onProviderEnabled(String p) {
+            }
+
+            public void onProviderDisabled(String p) {
+            }
+        };
+        try {
+            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 500L, 0f, ls[0], android.os.Looper.getMainLooper());
+        } catch (Exception e) {
+            call.reject("Lokasi tidak bisa dibaca: " + e.getMessage());
+            return;
+        }
+        h.postDelayed(fin[0], 12000L);
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         call.resolve(statusObject());
