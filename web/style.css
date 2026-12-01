@@ -1253,4 +1253,4 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .lkPin{pointer-events:auto}
 .lkPin .lkPw{width:96px;text-align:center}
 .lkPin .lkPw svg{display:block;margin:0 auto}
-.lkPin .lkLb{font-weight:800;font-size:12px;line-height:1.1;color:#000;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;margin-top:1px;white-space:nowrap}
+.lkPin .lkLb{font-weight:800;font-size:11px;line-height:1.1;color:#000;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;margin-top:1px;white-space:nowrap}

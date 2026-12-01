@@ -245,8 +245,8 @@
   function color(m) { return m.own && !m.flag ? YEL : (m.flag ? RED : (isReal(m) ? RED : BLU)); }
   function pinIcon(m, sel) {
     var col = color(m), hollow = m.own && m.status === 'belum', sc = sel ? 1.35 : 1;
-    var svg = '<svg width="34" height="44" viewBox="0 0 34 44" style="transform:scale(' + sc + ');transform-origin:50% 100%"><path d="M17 42C17 42 3 27 3 16a14 14 0 1 1 28 0C31 27 17 42 17 42z" fill="' + (hollow ? 'rgba(0,0,0,.35)' : col) + '" stroke="' + (hollow ? col : '#fff') + '" stroke-width="3.5"/><circle cx="17" cy="16" r="5" fill="' + (hollow ? col : '#000') + '"/>' + (m.flag ? '<circle cx="17" cy="16" r="10.5" fill="none" stroke="#fff" stroke-width="4"/>' : '') + '</svg>';
-    return L.divIcon({ className: 'lkPin', iconSize: [96, 72], iconAnchor: [48, 44], html: '<div class="lkPw">' + svg + '<div class="lkLb">' + esc(lab(m)) + '</div></div>' });
+    var svg = '<svg width="24" height="31" viewBox="0 0 34 44" style="transform:scale(' + sc + ');transform-origin:50% 100%"><path d="M17 42C17 42 3 27 3 16a14 14 0 1 1 28 0C31 27 17 42 17 42z" fill="' + (hollow ? 'rgba(0,0,0,.35)' : col) + '" stroke="' + (hollow ? col : '#fff') + '" stroke-width="3.5"/><circle cx="17" cy="16" r="5" fill="' + (hollow ? col : '#000') + '"/>' + (m.flag ? '<circle cx="17" cy="16" r="10.5" fill="none" stroke="#fff" stroke-width="4"/>' : '') + '</svg>';
+    return L.divIcon({ className: 'lkPin', iconSize: [96, 50], iconAnchor: [48, 31], html: '<div class="lkPw">' + svg + '<div class="lkLb">' + esc(lab(m)) + '</div></div>' });
   }
   function draw() {
     var m = HA.map; if (!m) return;
