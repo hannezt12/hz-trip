@@ -128,6 +128,7 @@
       fill: ic('<path d="M7 4l9 9-5 5-6-6z"/><path d="M17 15c1.5 2 2 3 0 4s-2-2 0-4z"/>'),
       shift: ic('<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'),
       search: ic('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'),
+      lokasi: ic('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15 12 21 12 21z"/><circle cx="12" cy="10" r="2.2"/>'),
       daftar: ic('<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'),
       isi: ic('<path d="M5 3l7 7-6 9-3-3 9-13z"/><path d="M19 14c1.5 2 2 3 2 4a2 2 0 01-4 0c0-1 .5-2 2-4z"/>'),
       walk: ic('<path d="M13.5 5.5a2 2 0 100-4 2 2 0 000 4zM9.8 8.9L7 23M10.5 14l2.5 2.5V23M14 9l3 4 3 .5M9.8 8.9l3.2-1"/>'),
@@ -144,7 +145,7 @@
       dataGo: ic('<path d="M5 5h14M5 12h14M5 19h14"/>')
     };
     function tile(id, label, st, badge) { return '<button type="button" class="tile' + (st ? ' st' : '') + '" data-t="' + id + '">' + IC[id] + '<span>' + label + '</span>' + (badge ? '<i class="tbd" id="bd_' + id + '"></i>' : '') + '</button>'; }
-    var TILES = [['search', 'Cari'], ['daftar', 'Daftar tanda'], ['isi', 'Ketuk isi', 1], ['contour', 'Kontur', 1], ['slopeLayer', 'Lereng', 1], ['hach', 'Arsiran', 1], ['v3d', '3D', 1], ['slopeTap', 'Info lereng', 1], ['prof', 'Profil', 1],
+    var TILES = [['search', 'Cari'], ['daftar', 'Daftar tanda'], ['lokasi', 'Lokasi'], ['isi', 'Ketuk isi', 1], ['contour', 'Kontur', 1], ['slopeLayer', 'Lereng', 1], ['hach', 'Arsiran', 1], ['v3d', '3D', 1], ['slopeTap', 'Info lereng', 1], ['prof', 'Profil', 1],
       ['src', 'Sumber DEM', 1], ['blkOn', 'Blok', 1, 1], ['rowOn', 'Arah row', 1], ['wlOn', 'Water lock', 1], ['lakesOn', 'Lebung & drainase', 1, 1], ['linesOn', 'Jalan bantu', 1], ['tempat', 'Tempat', 1], ['batDesa', 'Batas', 1], ['play', 'Putar', 1],
       ['draw', 'Buat baru'], ['fill', 'Isi blok'], ['measure', 'Ukur'], ['walk', 'Walking']];
     var RARE = { v3d: 1, slopeLayer: 1, hach: 1, slopeTap: 1, prof: 1 };
@@ -250,6 +251,7 @@
       var b = e.target.closest && e.target.closest('.tsw, .tbtn, .tile'); if (!b) return;
       var id = b.getAttribute('data-t');
       if (id === 'play') { if (HA.PB.open) HA.pbClose(); else { closeP(); HA.pbOpen(); } sync(); return; }
+      if (id === 'lokasi') { closeP(); if (HA.lok) HA.lok.open(); return; }
       if (id === 'daftar') { closeP(); if (HA.BT && HA.BT.listOpen) HA.BT.listOpen(); return; }
       if (id === 'tempat') {
         S.settings.showPlaces = !S.settings.showPlaces; saveSettings(); if (HA.drawPlaces) HA.drawPlaces(); sync();

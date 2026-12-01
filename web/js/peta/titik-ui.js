@@ -121,6 +121,7 @@
 
   // ---------- ubah satu tanda ----------
   function kirimKml(t) {
+    if (HA.lok) { HA.lok.tandaKml(t, function (r) { HA.saveFile(r.fn, HA.textB64(r.text), 'application/vnd.google-earth.kml+xml'); }); return; }
     function xe(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     var nm = lab(t), d = [];
     if (t.bn) d.push('Blok ' + t.bn);

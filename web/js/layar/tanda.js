@@ -913,6 +913,7 @@
   }
   function kmlToHex(k) { k = (k || '').trim(); if (k.length !== 8) return null; return '#' + k.slice(6, 8) + k.slice(4, 6) + k.slice(2, 4); }
   function importKml(txt) {
+    if (HA.lok && HA.lok.isTitik(txt)) { HA.lok.incoming(txt); return; }
     var doc = new DOMParser().parseFromString(txt, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) { toast('Berkas KML tidak terbaca'); return; }
     var d = data(), added = 0, styles = {};
