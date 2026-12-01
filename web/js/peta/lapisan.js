@@ -240,7 +240,12 @@
     });
   }
   // berkas dari luar aplikasi (ketuk KML dll): kartu Tambah/Batal
+  // titik lokasi HZ Trip / My Trip: tampil sebagai pin tetes air di Lintasan, bukan titik merah lapisan
+  function titikLok(u8) {
+    try { if (!HA.lok || (u8[0] === 0x50 && u8[1] === 0x4B)) return false; var t = new TextDecoder('utf-8').decode(u8); if (!HA.lok.isTitik(t)) return false; HA.lok.incoming(t); return true; } catch (e) { return false; }
+  }
   HA.layImport = function (name, u8) {
+    if (titikLok(u8)) return Promise.resolve();
     return HA.layParse(name, u8).then(function (objs) {
       if (!objs.length) throw new Error('Tidak ada objek yang bisa ditampilkan');
       if (objs.length > STOP_N) throw new Error(objs.length + ' objek, melebihi batas ' + STOP_N);
@@ -256,7 +261,8 @@
     if (ml.length >= MAXL) { HA.toast('Maksimal ' + MAXL + ' lapisan, hapus satu dulu'); return; }
     function go() {
       HA.toast('Membaca ' + f.name + '…');
-      f.arrayBuffer().then(function (ab) { return HA.layParse(f.name, new Uint8Array(ab)); }).then(function (objs) {
+      f.arrayBuffer().then(function (ab) { var u = new Uint8Array(ab); if (titikLok(u)) return null; return HA.layParse(f.name, u); }).then(function (objs) {
+        if (!objs) return;
         if (!objs.length) throw new Error('Tidak ada objek yang bisa ditampilkan');
         if (objs.length > STOP_N) throw new Error(objs.length + ' objek, melebihi batas ' + STOP_N);
         var id = 'ly' + Date.now(), nm = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
