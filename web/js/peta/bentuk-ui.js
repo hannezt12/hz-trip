@@ -91,7 +91,21 @@
       $('dpBat').onclick = openBat;
     } else if (tab === 'pdf') {
       renderOv();
+    } else if (tab === 'simpan') {
+      if (HA.renderCacheInfo) HA.renderCacheInfo();
+      if (HA.renderBlkInfo) HA.renderBlkInfo();
+      infoify(box);
     }
+  }
+  // teks keterangan panjang disembunyikan di balik tombol ⓘ (sekali ketuk tampil, ketuk lagi sembunyi)
+  function infoify(box) {
+    Array.prototype.forEach.call(box.querySelectorAll('.muted'), function (el) {
+      if (el.id || el.getAttribute('data-ii') || el.textContent.length < 80 || el.closest('button')) return;
+      el.setAttribute('data-ii', '1'); el.style.display = 'none';
+      var b = document.createElement('button'); b.className = 'ib'; b.setAttribute('aria-label', 'Keterangan'); b.style.cssText = 'width:30px;height:30px;min-width:30px;margin:2px 0;border-radius:50%;border:1.5px solid currentColor;background:none;opacity:.75;font:700 15px/1 serif;font-style:italic';
+      b.textContent = 'i'; b.onclick = function () { el.style.display = el.style.display === 'none' ? '' : 'none'; };
+      el.parentNode.insertBefore(b, el);
+    });
   }
   function lakesList() { return S.settings.lakes || (S.settings.lakes = []); }
   function applyLakes() {

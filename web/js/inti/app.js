@@ -218,7 +218,7 @@
     $('imBlok').onclick = function () { S.dpTab = 'blok'; go('data'); };
     $('imBatas').onclick = function () { S.dpTab = 'batas'; go('data'); };
     $('imPdf').onclick = function () { S.dpTab = 'pdf'; go('data'); };
-    $('imDem').onclick = function () { if (HA.openSet) HA.openSet('peta'); };
+    $('imDem').onclick = function () { S.dpTab = 'simpan'; go('data'); };
     $('vmOpen').onclick = function () { HA.vmPick(); };
     $('ovAdd').onclick = function () { $('ovFile').value = ''; $('ovFile').click(); };
     $('ovFile').onchange = function () { if (this.files && this.files[0]) importOv(this.files[0]); };
