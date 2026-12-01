@@ -273,16 +273,18 @@
   function bkAge() { var b = S.settings.lastBackup; return b ? Math.floor((Date.now() - b) / 86400000) : -1; }
   function dtText(ts) { var d = new Date(ts); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + T.pad(d.getHours()) + '.' + T.pad(d.getMinutes()); }
   var SPAGES = [
-    { k: 'jadwal', t: 'Jadwal dan rekam otomatis', s: function () { var n = 0; S.settings.schedule.days.forEach(function (x) { if (x['in'] && x.out) n++; }); return (S.settings.auto ? 'Otomatis aktif' : 'Otomatis mati') + ' · ' + n + ' hari terjadwal'; } },
-    { k: 'tempat', t: 'Tempat (pagar virtual)', s: function () { var n = (S.settings.places || []).length; return n ? n + ' tempat · app diam di dalamnya' : 'Belum ada tempat'; } },
+    { g: 'TRIP' },
     { k: 'unit', t: 'Unit dan pengemudi', s: function () { return 'Dipakai: ' + unitAt(Date.now()) + ' · ' + S.settings.units.length + ' unit'; } },
-    { k: 'profil', t: 'Profil pengguna', s: function () { var p = S.settings.profil; var q = HA.lok && HA.lok.prof(); return q ? q.pan + ' · ' + q.leng + ' · NIP ' + q.nip : 'Belum diisi · untuk berkas lokasi'; } },
+    { k: 'jadwal', t: 'Jadwal dan rekam otomatis', s: function () { var x = (HA.schedOne && HA.schedOne()) || {}; return (S.settings.auto ? 'Otomatis aktif' : 'Otomatis mati') + ' · ' + (x['in'] && x.out ? x['in'].replace(':', '.') + '–' + x.out.replace(':', '.') + ' setiap hari' : 'jam kerja belum diisi'); } },
+    { k: 'tempat', t: 'Tempat (pagar virtual)', s: function () { var n = (S.settings.places || []).length; return n ? n + ' tempat · app diam di dalamnya' : 'Belum ada tempat'; } },
+    { k: 'latar', t: 'Perekaman latar belakang', s: function () { return native ? ((S.bg && S.battFree) ? 'Siap' : 'Perlu diatur') : 'Mode uji'; } },
+    { k: 'profil', t: 'Profil pengguna', s: function () { var q = HA.lok && HA.lok.prof(); return q ? q.pan + ' · ' + q.leng + ' · NIP ' + q.nip : 'Belum diisi · untuk berkas lokasi'; } },
+    { g: 'PETA DAN DATA' },
     { k: 'peta', t: 'Peta', s: function () { var n = ovList().length; return n + ' peta saya · cache peta'; } },
     { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
-    { k: 'latar', t: 'Perekaman latar belakang', s: function () { return native ? ((S.bg && S.battFree) ? 'Siap' : 'Perlu diatur') : 'Mode uji'; } },
-    { k: 'ikon', t: 'Ikon tanda titik', s: function () { var i = S.settings.ikon; return 'Huruf ' + ((i && i.h) || 'A') + ' · ' + ((i && i.p) || 'bulat') + ' · dinyalakan lewat tombol Tanda di Ukur/Walking'; } },
-    { k: 'tampil', t: 'Tampilan', s: function () { return { dark: 'Tema gelap', light: 'Tema terang', auto: 'Ikuti sistem' }[S.settings.theme || 'dark']; } },
-    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.49'; } }
+    { k: 'ikon', t: 'Ikon tanda titik', s: function () { var i = S.settings.ikon; return 'Huruf ' + ((i && i.h) || 'A') + ' · ' + ((i && i.p) || 'bulat'); } },
+    { g: '' },
+    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.50'; } }
   ];
   // Versi simpanan master: pilih master dulu (bila lebih dari satu), lalu buka daftar versinya
   HA.vmPick = function () {
@@ -296,7 +298,7 @@
     $('sheet').querySelectorAll('button[data-i]').forEach(function (b) { b.onclick = function () { var m = ms[+b.getAttribute('data-i')]; HA.closeSheet(); HA.VM.open(m, function () {}); }; });
   };
   function renderSetMenu() {
-    $('setMenu').innerHTML = SPAGES.map(function (p) { return '<button class="srow" data-sp="' + p.k + '"><div class="si"><b>' + p.t + '</b><small>' + esc(p.s()) + '</small></div>' + HA.CHEV + '</button>'; }).join('');
+    $('setMenu').innerHTML = SPAGES.map(function (p) { if (p.g != null) return p.g ? '<div class="h" style="margin:14px 2px 4px">' + p.g + '</div>' : '<div style="height:10px"></div>'; return '<button class="srow" data-sp="' + p.k + '"><div class="si"><b>' + p.t + '</b><small>' + esc(p.s()) + '</small></div>' + HA.CHEV + '</button>'; }).join('');
   }
   function showSet(key) {
     S.setPage = key || null;
@@ -312,11 +314,13 @@
     $('main').scrollTop = 0;
     if (key === 'peta') { renderOv(); renderCacheInfo(); renderBlkInfo(); }
     if (key === 'data') { renderHidden(); renderBackupInfo(); renderThinInfo(); }
+    if (key === 'jadwal' && HA.renderSched) HA.renderSched();
     if (key === 'latar') { syncStatus(); renderDiag(); }
     if (key === 'tempat' && HA.renderTempat) HA.renderTempat();
     if (key === 'tampil') { applyTheme(); applyFont(); }
     renderSettings();
   }
+  HA.openTema = function () { HA.go('set'); setTimeout(function () { openSet('tampil'); }, 60); };
   function backSet() {
     if (S.spPushed) { try { history.back(); return; } catch (e) {} }
     showSet(null);

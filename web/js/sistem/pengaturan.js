@@ -30,7 +30,7 @@
   HA.renderSched = renderSched;
   HA.renderSettings = renderSettings;
   HA.addUnit = addUnit;
-  HA.onSched = onSched;
+  HA.onSched = onSched; HA.schedOne = function () { return one(); };
   HA.textB64 = textB64;
   HA.saveFile = saveFile;
   HA.loadDay = loadDay;
@@ -86,20 +86,23 @@
     if (x.brk && x.brkFrom && x.brkTo) t += ' · istirahat ' + x.brkFrom.replace(':', '.') + '–' + x.brkTo.replace(':', '.');
     return t;
   }
+  // satu jadwal untuk semua hari (hari libur diatur manual di Riwayat atau tombol off di Spidometer)
+  function one() {
+    var d = S.settings.schedule.days, i, k = 1, f = d[1];
+    for (i = 0; i < 7; i++) if (d[i]['in'] && d[i].out) { k = i; break; }
+    f = d[k];
+    for (i = 0; i < 7; i++) { if (i === k) continue; if (d[i]['in'] !== f['in'] || d[i].out !== f.out || !!d[i].brk !== !!f.brk || d[i].brkFrom !== f.brkFrom || d[i].brkTo !== f.brkTo) { for (var n = 0; n < 7; n++) d[n] = { 'in': f['in'] || '', out: f.out || '', brk: !!f.brk, brkFrom: f.brkFrom || '11:00', brkTo: f.brkTo || '13:30' }; saveSettings(); pushSchedule(); break; } }
+    return d[k];
+  }
   function renderSched() {
-    var box = $('schedBox'), sc = S.settings.schedule, m = S.settings.margin;
-    box.innerHTML = ORDER.map(function (d) {
-      var x = sc.days[d], open = d === HA.openDay;
-      var libur = !x['in'] || !x.out;
-      var hint = libur ? 'libur · semua trip Pribadi' : 'otomatis aktif ' + minToHm(T.minOf(x['in']) - m) + ' – ' + minToHm(T.minOf(x.out) + m);
-      var body = open ? '<div class="sd-body"><div class="muted" style="margin-bottom:8px">' + hint + '</div>' +
-        '<div class="r2"><label>MASUK<input type="time" data-f="in" value="' + esc(x['in'] || '') + '"></label><label>PULANG<input type="time" data-f="out" value="' + esc(x.out || '') + '"></label></div>' +
-        '<label class="chk"><input type="checkbox" data-f="brk"' + (x.brk ? ' checked' : '') + '> Ada istirahat (rekam otomatis jeda)</label>' +
-        (x.brk ? '<div class="r2"><label>DARI<input type="time" data-f="brkFrom" value="' + esc(x.brkFrom || '11:00') + '"></label><label>SAMPAI<input type="time" data-f="brkTo" value="' + esc(x.brkTo || '13:30') + '"></label></div>' : '') +
-        (libur ? '' : '<button class="btn sm" data-clear="' + d + '" style="margin-top:8px">Jadikan libur</button>') + '</div>' : '';
-      return '<div class="card sday' + (open ? ' open' : '') + '" data-d="' + d + '"><button class="sd-h" data-tog="' + d + '"><b>' + HARI[d] + '</b><span class="sd-s' + (libur ? ' off' : '') + '">' + daySummary(x) + '</span>' +
-        '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>' + body + '</div>';
-    }).join('');
+    var box = $('schedBox'), m = S.settings.margin, x = one();
+    var libur = !x['in'] || !x.out;
+    var hint = libur ? 'Isi jam masuk dan pulang. Selama kosong semua trip dianggap Pribadi.' : 'Berlaku setiap hari. Otomatis aktif ' + minToHm(T.minOf(x['in']) - m) + ' – ' + minToHm(T.minOf(x.out) + m);
+    box.innerHTML = '<div class="card sday open" data-d="0"><div class="sd-body"><div class="muted" style="margin-bottom:8px">' + hint + '</div>' +
+      '<div class="r2"><label>MASUK<input type="time" data-f="in" value="' + esc(x['in'] || '') + '"></label><label>PULANG<input type="time" data-f="out" value="' + esc(x.out || '') + '"></label></div>' +
+      '<label class="chk"><input type="checkbox" data-f="brk"' + (x.brk ? ' checked' : '') + '> Ada istirahat (rekam otomatis jeda)</label>' +
+      (x.brk ? '<div class="r2"><label>DARI<input type="time" data-f="brkFrom" value="' + esc(x.brkFrom || '11:00') + '"></label><label>SAMPAI<input type="time" data-f="brkTo" value="' + esc(x.brkTo || '13:30') + '"></label></div>' : '') +
+      '</div></div>';
   }
   function minToHm(m) { m = (m + 1440) % 1440; return T.pad(Math.floor(m / 60)) + '.' + T.pad(m % 60); }
   function renderSettings() {
@@ -144,10 +147,10 @@
   function onSched(e) {
     var card = e.target.closest ? e.target.closest('.sday') : null;
     if (!card) return;
-    var d = +card.getAttribute('data-d'), f = e.target.getAttribute('data-f');
+    var f = e.target.getAttribute('data-f');
     if (!f) return;
-    var x = S.settings.schedule.days[d];
-    x[f] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    var v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    S.settings.schedule.days.forEach(function (x) { x[f] = v; });
     saveSettings(); pushSchedule();
     if (f === 'brk' || f === 'in' || f === 'out') { var sc = $('main').scrollTop; renderSched(); $('main').scrollTop = sc; }
   }

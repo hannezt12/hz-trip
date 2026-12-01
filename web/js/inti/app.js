@@ -193,6 +193,7 @@
     $('spnHome').onclick = function () { spResetMain(); };
     $('spnLin').onclick = function () { go('lintasan'); };
     $('spnPr').onclick = function () { openPrint({ day: S.hDay }); };
+    document.querySelectorAll('#drawer a[data-tema]').forEach(function (a) { a.onclick = function () { S.viaDrawer = true; closeDrawer(); HA.openTema(); }; });
     document.querySelectorAll('#drawer a[data-print]').forEach(function (a) { a.onclick = function () { closeDrawer(); openPrint({ day: S.hDay }); }; });
     $('mapChips').onclick = function (e) {
       var t = e.target; if (!t.getAttribute) return;

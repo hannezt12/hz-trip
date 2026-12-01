@@ -33,7 +33,7 @@
     'VERSI SIMPANAN': 'VRS', 'PULIHKAN CADANGAN': 'CDG.PLH', 'BUAT CADANGAN DULU?': 'CDG.BRU', 'ISI DATA': 'LIN.KAT.ISI', 'SIMPAN': 'ISI.SMP', 'BUANG PERUBAHAN?': 'BPR',
     'SIMPAN PERUBAHAN?': 'SPR', 'MENU EDITOR': 'EDT.MNU', 'TEKS': 'TKS', 'TITIK': 'TTK.EDT', 'PETA': 'SPD.PTA', 'PAPAN': 'PPN', 'LAPISAN: PILIH MASTER': 'LIN.KAT.LAP.PIL', 'IKON TANDA TITIK': 'TTK.IKN', 'SUSUN ULANG NOMOR': 'TTK.NMR'
   };
-  var SETKEY = { jadwal: ['JDW', 'Jadwal dan rekam otomatis'], tempat: ['TMP', 'Tempat'], unit: ['UNT', 'Unit dan pengemudi'], peta: ['PTA', 'Peta'], data: ['DAT', 'Data'], latar: ['LTR', 'Perekaman latar belakang'], tampil: ['TMA', 'Tampilan'], tentang: ['TTG', 'Tentang'] };
+  var SETKEY = { jadwal: ['JDW', 'Jadwal dan rekam otomatis'], tempat: ['TMP', 'Tempat'], unit: ['UNT', 'Unit dan pengemudi'], peta: ['PTA', 'Peta'], data: ['DAT', 'Data'], latar: ['LTR', 'Perekaman latar belakang'], tampil: ['TMA', 'Tema'], tentang: ['TTG', 'Tentang'] };
 
   function vis(e) { return !!(e && e.offsetParent !== null || (e && e.getClientRects().length)); }
   function norm(t) { return String(t || '').replace(/\s+/g, ' ').trim(); }
