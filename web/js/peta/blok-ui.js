@@ -18,6 +18,20 @@
   function ovList() { return HA.ovList.apply(this, arguments); }
   // fungsi untuk modul lain
   HA.blocksList = blocksList;
+  // nama blok tanpa spasi (kecuali nama bawaan "Blok N")
+  HA.blkClean = function (n) { n = String(n == null ? '' : n).trim(); return /^Blok \d+$/.test(n) ? n : n.replace(/\s+/g, ''); };
+  HA.blkNoSpace = function () {
+    var bl = blocksList(), cnt = {}, ch = 0, dup = 0;
+    bl.forEach(function (b) { var n = HA.blkClean(b.name); cnt[n] = (cnt[n] || 0) + 1; });
+    var bak = S.settings.blkNameBak || (S.settings.blkNameBak = {});
+    bl.forEach(function (b) {
+      var n = HA.blkClean(b.name); if (n === b.name || !n) return;
+      if (cnt[n] > 1) { dup++; return; }
+      bak[b.id] = b.name; b.name = n; ch++;
+    });
+    if (ch) { saveSettings(); try { toast(ch + ' nama blok dibersihkan dari spasi' + (dup ? ', ' + dup + ' dilewati (nama kembar)' : '')); } catch (e) {} }
+    return { changed: ch, dup: dup };
+  };
   HA.renderBlkInfo = renderBlkInfo;
   HA.blkStatus = blkStatus;
   HA.blkLabel = blkLabel;
@@ -33,7 +47,7 @@
   HA.renderBlokTab = renderBlokTab;
 
   // ---------- blok kebun ----------
-  HA.BLK_COL = { none: '#9AA5AD', set: '#7FD8FF', conf: '#B79CFF' };
+  HA.BLK_COL = { none: '#9AA5AD', set: '#7FD8FF', conf: '#FFFFFF' };
   HA.RC = { guide: {}, rows: {}, dep: {} };
   function blocksList() { return S.settings.blocks || (S.settings.blocks = []); }
   function isScanBlk(b) { return !b.conf && (b.src === 'scan' || (!b.src && /^Blok \d+$/.test(b.name || '') && !b.luasCat)); }
@@ -229,7 +243,9 @@
     if (light && vis.length > 60) vis = vis.slice(0, 60);
     var lab = z >= 16 ? vis.slice(0, light ? 12 : 40) : [];
     vis.forEach(function (b) {
-      var st = blkStatus(b), l = L.polygon(b.pts, { color: HA.BLK_COL[st], weight: 1.3, dashArray: st === 'none' ? '4 4' : null, fillOpacity: 0.05, interactive: false });
+      var st = blkStatus(b);
+      if (st === 'conf') L.polygon(b.pts, { color: '#FFFFFF', weight: 5, opacity: 0.16, fill: false, interactive: false, lineJoin: 'round' }).addTo(g); // kaca buram: lapisan tebal pudar
+      var l = L.polygon(b.pts, st === 'conf' ? { color: '#FFFFFF', weight: 1.1, opacity: 0.6, fillOpacity: 0.03, interactive: false } : { color: HA.BLK_COL[st], weight: 1.3, dashArray: st === 'none' ? '4 4' : null, fillOpacity: 0.05, interactive: false });
       if (lab.indexOf(b) >= 0) l.bindTooltip(esc(blkLabel(b)), { permanent: true, direction: 'center', className: 'lktip' });
       l.addTo(g);
       if (b.pb && b.pb.a && b.pb.b) L.polyline([b.pb.a, b.pb.b], { color: '#FFB020', weight: 1.5, dashArray: '5 4', interactive: false }).addTo(g);
@@ -850,7 +866,7 @@
     $('bePbE').onclick = function () { if (b.pb) { HA.onSheetClose = null; HA.DM.bpFold = false; pbClear(); closeSheet(); needMap(b.pts, function () { pbEdit(b, openBlockEdit); }); } };
     $('bePbD').onclick = function () { HA.onSheetClose = null; pbClear(); closeSheet(); needMap(b.pts, function () { tapDir(b, 'dirB'); }); };
     $('bePbS').onclick = function () { delete b.dirB; live(); pbRefresh(); };
-    $('beN').onchange = function () { b.name = $('beN').value.trim() || b.name; live(); };
+    $('beN').onchange = function () { b.name = HA.blkClean($('beN').value) || b.name; live(); };
     $('beJ').onchange = function () { var v = +$('beJ').value; b.sp = v >= 0.5 && v <= 5 ? Math.round(v * 100) / 100 : null; live(); };
     $('beM').onchange = function () { b.margin = Math.max(0, +$('beM').value || 0); live(); };
     if (HA.lyb) {
@@ -886,7 +902,7 @@
   function renderBlokTab(box) {
     var bl = blocksList(), cfg = detCfg(), ovs = ovList().map(function (o, i) { return { o: o, i: i }; }).filter(function (x) { return x.o.cal; });
     var conf = bl.filter(function (b) { return b.conf; }).length, set = bl.filter(function (b) { return b.dir != null; }).length;
-    var PG = 30, q = (S.blkQ || '').toLowerCase(), fl = q ? bl.filter(function (b) { return (b.name || '').toLowerCase().indexOf(q) >= 0; }) : bl, pages = Math.max(1, Math.ceil(fl.length / PG)), pg = Math.min(Math.max(0, S.blkPg || 0), pages - 1);
+    var PG = 30, q = (S.blkQ || '').toLowerCase().replace(/\s+/g, ''), fl = q ? bl.filter(function (b) { return (b.name || '').toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; }) : bl, pages = Math.max(1, Math.ceil(fl.length / PG)), pg = Math.min(Math.max(0, S.blkPg || 0), pages - 1);
     S.blkPg = pg;
     var listHtml = '<div class="row" style="gap:6px"><input type="text" id="bkQ" placeholder="Cari no blok (mis. 12 BS)" value="' + esc(S.blkQ || '') + '"><button class="btn sm" id="bkQb">Cari</button></div>' +
       (fl.length ? '<div id="bkList" style="margin-top:8px"></div>' +

@@ -288,8 +288,8 @@
     var st = { lap: preLap || ls[0].id, act: 'set', item: '', q: '', sel: {} };
     function lap() { return lapBy(st.lap); }
     function blocks() {
-      var q = st.q.trim().toLowerCase(), col = new Intl.Collator('id', { numeric: true });
-      return HA.blocksList().filter(function (b) { return !q || String(b.name).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return col.compare(String(a.name), String(b.name)); });
+      var q = st.q.trim().toLowerCase().replace(/\s+/g, ''), col = new Intl.Collator('id', { numeric: true });
+      return HA.blocksList().filter(function (b) { return !q || String(b.name).toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; }).sort(function (a, b) { return col.compare(String(a.name), String(b.name)); });
     }
     function rows() {
       var bl = blocks(), l = lap(), cut = bl.slice(0, 150);

@@ -279,11 +279,10 @@
     { k: 'tempat', t: 'Tempat (pagar virtual)', s: function () { var n = (S.settings.places || []).length; return n ? n + ' tempat · app diam di dalamnya' : 'Belum ada tempat'; } },
     { k: 'latar', t: 'Perekaman latar belakang', s: function () { return native ? ((S.bg && S.battFree) ? 'Siap' : 'Perlu diatur') : 'Mode uji'; } },
     { k: 'profil', t: 'Profil pengguna', s: function () { var q = HA.lok && HA.lok.prof(); return q ? q.pan + ' · ' + q.leng + ' · NIP ' + q.nip : 'Belum diisi · untuk berkas lokasi'; } },
-    { g: 'PETA DAN DATA' },
-    { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
-    { k: 'ikon', t: 'Ikon tanda titik', s: function () { var i = S.settings.ikon; return 'Huruf ' + ((i && i.h) || 'A') + ' · ' + ((i && i.p) || 'bulat'); } },
     { g: '' },
-    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.51'; } }
+    { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
+    { g: '' },
+    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.52'; } }
   ];
   // Versi simpanan master: pilih master dulu (bila lebih dari satu), lalu buka daftar versinya
   HA.vmPick = function () {

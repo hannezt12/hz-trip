@@ -266,7 +266,7 @@
   // ---------- cetak (drawer > Cetak > Master) ----------
   function ribu(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function fsNum(v) { var l = { s: 5, m: 7.5, l: 11 }[v]; if (l) return l; var n = parseFloat(v); return isFinite(n) ? n : null; }
-  var PS = { btw: null, rj: true, rd: true, nc: 'b', sel: null, fmt: 'pdf', map: true, list: false, title: '', paper: 'auto', ori: 'auto', oSk: true, oIn: true, oLg: true, fs: (function () { try { var v = localStorage.getItem('hz_pmfs'); return v && isFinite(parseFloat(v)) ? parseFloat(v) : 'a'; } catch (e) { return 'a'; } })(), pos: 'c', luas: (function () { try { return localStorage.getItem('hz_pmluas') !== '0'; } catch (e) { return true; } })() };
+  var PS = { mtLuas: false, btw: null, rj: true, rd: true, nc: 'b', sel: null, fmt: 'pdf', map: true, list: false, title: '', paper: 'auto', ori: 'auto', oSk: true, oIn: true, oLg: true, fs: (function () { try { var v = localStorage.getItem('hz_pmfs'); return v && isFinite(parseFloat(v)) ? parseFloat(v) : 'a'; } catch (e) { return 'a'; } })(), pos: 'c', luas: (function () { try { return localStorage.getItem('hz_pmluas') !== '0'; } catch (e) { return true; } })() };
   function ktPanel() {
     var k = ktCfg(), order = (k.ord || k.tabs || []).slice(); KT_ALL.forEach(function (a) { if (order.indexOf(a[0]) < 0) order.push(a[0]); });
     return '<div class="h">TABEL YANG TAMPIL (di lajur kanan peta)</div><div class="lbList" id="pmKtL">' + order.map(function (id, i) {
@@ -321,7 +321,7 @@
     openSheet('<div class="pmTop"><div class="grab"></div><div class="bth"><div class="st" style="flex:1">CETAK</div><button class="ib" id="pmX" aria-label="Tutup">'+'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'+'</button></div>' +
       '<div class="seg" id="pmMode" style="margin:6px 0 10px"><button data-m="trip">Trip</button><button data-m="master" class="on">Master</button><button data-m="laporan">Laporan</button></div></div>' +
       (ms.length ? tplRow() + '<div class="plist"><div class="h">MASTER</div>' + mTree() +
-        '<div class="h">FORMAT (pilih satu)</div><div class="seg" id="pmFmt"><button data-f="pdf"' + (PS.fmt === 'pdf' ? ' class="on"' : '') + '>PDF</button><button data-f="kml"' + (PS.fmt === 'kml' ? ' class="on"' : '') + '>KML</button><button data-f="data"' + (PS.fmt === 'data' ? ' class="on"' : '') + '>Data blok</button></div>' +
+        '<div class="h">FORMAT (pilih satu)</div><div class="seg" id="pmFmt"><button data-f="pdf"' + (PS.fmt === 'pdf' ? ' class="on"' : '') + '>PDF</button><button data-f="kml"' + (PS.fmt === 'kml' ? ' class="on"' : '') + '>KML</button><button data-f="data"' + (PS.fmt === 'data' ? ' class="on"' : '') + '>Data blok</button><button data-f="mytrip"' + (PS.fmt === 'mytrip' ? ' class="on"' : '') + '>Untuk MyTrip</button></div>' +
         (PS.fmt === 'pdf' ? '<details data-pd="isi"' + pdOpen('isi') + '><summary>ISI PDF</summary><label><input type="checkbox" id="pmMap"' + (PS.map ? ' checked' : '') + '> Peta (satu lembar, ber-geo)</label><label><input type="checkbox" id="pmLuas"' + (PS.luas ? ' checked' : '') + '> Tampilkan luas di peta</label><label><input type="checkbox" id="pmList"' + (PS.list ? ' checked' : '') + '> Daftar blok lengkap</label><label><input type="checkbox" id="pmRj"' + (PS.rj !== false ? ' checked' : '') + '> Jalan bantu</label><label><input type="checkbox" id="pmRd"' + (PS.rd !== false ? ' checked' : '') + '> Drainase</label></details>' +
           (HA.lyb && (HA.lyb.all().some(function (l) { return l.items.length; }) || (HA.obj && HA.obj.objs().length)) ? '<details data-pd="lap"' + pdOpen('lap') + '><summary>LAPISAN BLOK (layer PDF)</summary>' + HA.lyb.all().filter(function (l) { return l.items.length; }).map(function (l) { return '<label><input type="checkbox" data-lyo="' + l.id + '"' + (l.on ? ' checked' : '') + '> ' + esc(l.name) + '</label>'; }).join('') + (HA.obj && HA.obj.objs().length ? '<label><input type="checkbox" data-lyo="__obj"' + (HA.obj.on() ? ' checked' : '') + '> Objek (' + HA.obj.objs().length + ')</label>' : '') + '</details>' : '') +
           '<details data-pd="kr"' + pdOpen('kr') + '><summary>KERTAS DAN ELEMEN</summary><div class="row" style="gap:6px;margin-top:6px"><select id="pmPp" style="flex:1;min-width:0">' + [['auto', 'Otomatis'], ['a4', 'A4'], ['a3', 'A3'], ['a2', 'A2'], ['f4', 'F4']].map(function (x) { return '<option value="' + x[0] + '"' + (PS.paper === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select><select id="pmOr" style="flex:1;min-width:0">' + [['auto', 'Otomatis'], ['p', 'Tegak'], ['l', 'Datar']].map(function (x) { return '<option value="' + x[0] + '"' + (PS.ori === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
@@ -331,12 +331,13 @@
           '<div class="h">JUDUL</div><input type="text" id="pmTtl" maxlength="60" placeholder="Kosong = nama master" value="' + esc(PS.title) + '" style="width:100%">' +
           '<div class="row" style="gap:8px;align-items:flex-end"><div style="flex:1;min-width:0"><div class="h">UKURAN TEKS NO BLOK (pt)</div><input type="number" id="pmFn" min="1" max="30" step="0.5" inputmode="decimal" placeholder="Otomatis (kosong)" value="' + (fsNum(PS.fs) != null ? fsNum(PS.fs) : '') + '" style="width:100%;text-align:center"></div><div style="width:38%"><div class="h">WARNA TEKS</div><select id="pmNc" style="width:100%;height:42px"><option value="b"' + (PS.nc === 'b' ? ' selected' : '') + '>Biru</option><option value="r"' + (PS.nc === 'r' ? ' selected' : '') + '>Merah</option><option value="k"' + (PS.nc === 'k' ? ' selected' : '') + '>Hitam</option></select></div></div><div class="muted" style="margin-top:2px">Kosong = otomatis. Pilihan terakhir tersimpan. Luas ikut ukuran dan warna ini.</div>'+
           ''
+          : PS.fmt === 'mytrip' ? '<div class="muted" style="margin-top:6px">Semua blok di master induk (Terkonfirmasi atau belum): hanya nama dan bentuk. Dibuka di MyTrip lewat Riwayat > Impor data blok.</div><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pmMtL"' + (PS.mtLuas ? ' checked' : '') + '> Sertakan luas (ha)</label>'
           : PS.fmt === 'data' ? '<div class="muted" style="margin-top:6px">Satu berkas ringan (Zip berisi .hzblok, tanpa gambar): blok Terkonfirmasi di dalam master ini. Penerima membukanya di HZ Trip; hanya blok baru yang ditambahkan.</div>' : '<div class="muted" style="margin-top:6px">KML berisi bentuk dan posisi blok serta batas master, tanpa luasan.</div>') +
         '</div>' +
-        '<div class="muted" id="pmInfo" style="margin-top:8px">' + (mem ? (mem.in.length + mem.man.length) + ' blok akan dicetak' + (mem.pend.length ? ' · ' + mem.pend.length + ' blok perbatasan belum diputuskan' : '') : '') + '</div>' +
+        '<div class="muted" id="pmInfo" style="margin-top:8px">' + (PS.fmt === 'mytrip' ? '' : mem ? (mem.in.length + mem.man.length) + ' blok akan dicetak' + (mem.pend.length ? ' · ' + mem.pend.length + ' blok perbatasan belum diputuskan' : '') : '') + '</div>' +
         '<button class="btn" id="pmAtur" style="width:100%;margin-top:6px">Atur blok perbatasan</button><button class="btn" id="pmVer" style="width:100%;margin-top:6px">Versi simpanan master</button>' +
         (PS.fmt === 'pdf' && PS.map ? '<button class="btn" id="pmPosB" style="width:100%;margin-top:6px">Atur posisi teks blok</button>' : '') +
-        '<div class="pmBot"><div class="row" style="gap:8px">' + (PS.fmt === 'pdf' ? '<button class="btn" id="pmPrev" style="flex:1;height:52px">Atur tata letak</button>' : '') + '<button class="btn pri" id="pmGo" style="flex:1.3;height:52px">' + (PS.fmt === 'data' ? '<svg class="shI" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg>Kirim data blok' : 'Cetak ' + (PS.fmt === 'pdf' ? 'PDF' : 'KML')) + '</button></div></div>'
+        '<div class="pmBot"><div class="row" style="gap:8px">' + (PS.fmt === 'pdf' ? '<button class="btn" id="pmPrev" style="flex:1;height:52px">Atur tata letak</button>' : '') + '<button class="btn pri" id="pmGo" style="flex:1.3;height:52px">' + ((PS.fmt === 'data' || PS.fmt === 'mytrip') ? '<svg class="shI" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg>Kirim data blok' : 'Cetak ' + (PS.fmt === 'pdf' ? 'PDF' : 'KML')) + '</button></div></div>'
         : '<div class="card muted" style="margin-top:6px">Belum ada master. Buat di Data peta > Master: gambar poligon kawasan, lalu kembali ke sini untuk mencetak.</div>') +
       '');
     $('pmX').onclick = closeSheet;
@@ -373,7 +374,18 @@
       var mm = members(m), lst = mm.in.concat(mm.man); if (!lst.length) { toast('Belum ada blok yang dicetak'); return; }
       if (HA.lpPos) { closeSheet(); HA.lpPos(m, { list: lst, fs: fsNum(PS.fs) || 4, bw: 1, kNo: true, luas: PS.luas, back: printPanel }); }
     };
+    if ($('pmMtL')) $('pmMtL').onchange = function () { PS.mtLuas = this.checked; };
     $('pmGo').onclick = function () {
+      if (PS.fmt === 'mytrip') {
+        var root = m, guard = 0; while (root.parent != null && mById(root.parent) && guard++ < 8) root = mById(root.parent);
+        var mb2 = bbox(root.pts), lst3 = blocks().filter(function (b) { return b.pts && b.pts.length >= 3 && rel(b, root.pts, mb2) !== 'out'; }).sort(nat);
+        if (!lst3.length) { toast('Belum ada blok di master ini'); return; }
+        var dd = new Date(), q2 = function (n) { return (n < 10 ? '0' : '') + n; }, st3 = q2(dd.getDate()) + q2(dd.getMonth() + 1) + String(dd.getFullYear()).slice(2);
+        var d3 = { hzblok: 1, app: 'HZ Trip', tgl: q2(dd.getDate()) + '-' + q2(dd.getMonth() + 1) + '-' + dd.getFullYear(), master: { name: root.name, pts: root.pts }, blocks: lst3.map(function (b) { var o = { name: HA.blkClean(b.name), pts: b.pts }; if (PS.mtLuas) { try { o.ha = +HzBlok.areaHa(b.pts).toFixed(2); } catch (e) {} } return o; }) };
+        HA.saveHzBlokZip('MyTrip_' + String(root.name).replace(/[^\w\-]+/g, '_') + '_' + st3, JSON.stringify(d3));
+        toast(lst3.length + ' blok disiapkan untuk MyTrip');
+        return;
+      }
       if (PS.fmt === 'data') {
         var mm2 = members(m), lst2 = mm2.in.concat(mm2.man); if (!lst2.length) { toast('Belum ada blok Terkonfirmasi di master ini'); return; }
         var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, st = p2(d.getDate()) + p2(d.getMonth() + 1) + String(d.getFullYear()).slice(2);
@@ -1070,7 +1082,7 @@
     d.blocks.forEach(function (b) {
       if (!b || !b.pts || b.pts.length < 3 || !b.name) return;
       if (have[nk(b.name)]) { skip++; return; }
-      var nb = { id: b.id, src: b.src || 'manual', name: String(b.name), pts: b.pts, ovId: null, dir: b.dir == null ? null : b.dir, sp: b.sp == null ? null : b.sp, margin: +b.margin || 0, conf: !!b.conf, note: b.note || '' };
+      var nb = { id: b.id, src: b.src || 'manual', name: HA.blkClean(b.name), pts: b.pts, ovId: null, dir: b.dir == null ? null : b.dir, sp: b.sp == null ? null : b.sp, margin: +b.margin || 0, conf: !!b.conf, note: b.note || '' };
       if (b.guide) nb.guide = b.guide;
       if (b.lblOff) nb.lblOff = b.lblOff;
       if (nb.id == null || ids[String(nb.id)]) nb.id = Date.now() + (k++);

@@ -134,6 +134,7 @@
     if (!found.length) return null;
     found.sort(function (a, b) { return Math.abs(a.v - b.v) > 6 ? a.v - b.v : a.u - b.u; });
     var nm = found.map(function (l) { return l.t; }).join(' ').replace(/\s+/g, ' ').trim();
+    nm = HA.blkClean(nm);
     return nm.length && nm.length <= 18 ? nm : null;
   }
 

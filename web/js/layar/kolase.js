@@ -270,9 +270,9 @@
   var ICO_BIG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7l-5 5 5 5"/><path d="M15 7l5 5-5 5"/></svg>'; // < > : besarkan
   function main() {
     var kb = el.querySelector('.klBody'), kl = el.querySelector('#klLs'), y0 = kb ? kb.scrollTop : 0, l0 = kl ? kl.scrollTop : 0;
-    var c = cfg(), q = ST.q.trim().toLowerCase(), col = new Intl.Collator('id', { numeric: true }), all = blocks().slice().sort(function (a, b) { return col.compare(String(a.name), String(b.name)); });
+    var c = cfg(), q = ST.q.trim().toLowerCase().replace(/\s+/g, ''), col = new Intl.Collator('id', { numeric: true }), all = blocks().slice().sort(function (a, b) { return col.compare(String(a.name), String(b.name)); });
     var rk = function (b) { var i = c.rec.indexOf(String(b.id)); return i < 0 ? 99 : i; };
-    var match = all.filter(function (b) { return !q || String(b.name).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { return rk(a) - rk(b) || col.compare(String(a.name), String(b.name)); });
+    var match = all.filter(function (b) { return !q || String(b.name).toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; }).sort(function (a, b) { return rk(a) - rk(b) || col.compare(String(a.name), String(b.name)); });
     var shown = match.slice(0, 5);
     var nA = 0; ST.sel.forEach(function (id) { (ST.ann[id] || []).forEach(function (a) { if (a.on) nA++; }); });
     var sh = sheetCount();

@@ -165,7 +165,7 @@
     $e('idMd').onclick = function (e) { var b = e.target.closest && e.target.closest('button[data-m]'); if (!b) return; mode = b.getAttribute('data-m'); el.querySelectorAll('#idMd button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
     ['v', 's', 't'].forEach(function (k) { $e('idL' + k).onchange = function () { lay[k] = this.checked; draw(); }; });
     $e('idBl').onclick = function () { var n = 0; list.forEach(function (b) { var e = E[b.id]; if (!HA.lyb.of(e, 'varietas') || !HA.lyb.of(e, 'status') || !HA.lyb.bulanOf(e)) { sel[b.id] = 1; n++; } }); info(); draw(); HA.toast(n ? n + ' blok belum lengkap dipilih' : 'Semua blok sudah lengkap'); };
-    $e('idQb').onclick = function () { var q = $e('idQ').value.trim().toLowerCase(), n = 0; if (!q) return; list.forEach(function (b) { if (String(b.name).toLowerCase().indexOf(q) >= 0) { sel[b.id] = 1; n++; } }); info(); draw(); HA.toast(n + ' blok dipilih'); };
+    $e('idQb').onclick = function () { var q = $e('idQ').value.trim().toLowerCase().replace(/\s+/g, ''), n = 0; if (!q) return; list.forEach(function (b) { if (String(b.name).toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0) { sel[b.id] = 1; n++; } }); info(); draw(); HA.toast(n + ' blok dipilih'); };
     var FK = { var: 'v', um: 'u', st: 's', bt: 'b' }, TT = { var: 'Varietas', um: 'Umur', st: 'Status tanaman', bt: 'Bulan tanam' }, BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     function fN(k) { return Object.keys(F[FK[k]]).length; }
     function fAny() { return fN('var') + fN('um') + fN('st') + fN('bt') > 0; }

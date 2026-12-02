@@ -229,7 +229,7 @@
       panel.querySelectorAll('#tRm button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === (S.settings.rowMode || 'datar')); });
       if ($('bd_blkOn')) $('bd_blkOn').textContent = blocksList().length || '';
       panel.querySelectorAll('#tHs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-s') === hs); });
-      if ($('tNasSub')) $('tNasSub').textContent = 'DEMNAS: ' + (window.HzDem && HzDem.hasAnyLocal() ? 'data impor, ±8 m' : 'belum diimpor (Pengaturan > Peta)') + ' · DEM gratis ±30 m';
+      if ($('tNasSub')) $('tNasSub').textContent = 'DEMNAS: ' + (window.HzDem && HzDem.hasAnyLocal() ? 'data impor, ±8 m' : 'belum diimpor (Data peta > Simpan)') + ' · DEM gratis ±30 m';
       if ($('bd_shpOn')) $('bd_shpOn').textContent = shapesList().length || '';
       if ($('bd_lakesOn')) $('bd_lakesOn').textContent = lakesList().length || '';
       var k = S.settings.hachKind || 'down';

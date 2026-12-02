@@ -278,7 +278,7 @@
     loadMeta().then(function () {
       renderSettings();
       return Promise.all([syncStatus(), refreshToday()]);
-    }).then(function () { pushSchedule(); if (HA.pushPlaces) HA.pushPlaces(); renderSpido(); purgeExpired(); setTimeout(autoBackup, 6000); });
+    }).then(function () { try { if (HA.blkNoSpace) HA.blkNoSpace(); } catch (e) {} pushSchedule(); if (HA.pushPlaces) HA.pushPlaces(); renderSpido(); purgeExpired(); setTimeout(autoBackup, 6000); });
     renderSpido();
   }
   init();
