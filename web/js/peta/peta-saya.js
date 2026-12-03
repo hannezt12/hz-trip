@@ -298,6 +298,7 @@
     S.mapDay = nd; HA.mapSel = -1; HA.fitted = false; renderMap(true);
   }
   function renderMap(fit) {
+    if (HA.sunRefresh) { try { HA.sunRefresh(); } catch (e) {} }
     if (!HA.map) return;
     var day = S.mapDay;
     $('mPick').value = day; $('mPick').max = S.today; if (HA.KM && HA.KM.calLabel) HA.KM.calLabel();

@@ -1254,3 +1254,25 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .lkPin .lkPw{width:96px;text-align:center}
 .lkPin .lkPw svg{display:block;margin:0 auto}
 .lkPin .lkLb{font-weight:800;font-size:11px;line-height:1.1;color:#000;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff;margin-top:1px;white-space:nowrap}
+
+/* Matahari (Lintasan) */
+.sunAcc{margin:0.375rem 0 0 0.625rem;max-width:min(17rem,calc(100vw - 1.5rem));font-size:max(0.8125rem,calc(0.8125rem*var(--fs,1)))}
+.sunHd{display:block;width:100%;text-align:left;background:var(--ov);border:1px solid var(--line);color:var(--tx);border-radius:0.75rem;padding:0.4rem 0.7rem;font:inherit;font-weight:600;min-height:2.25rem}
+.sunHd i{font-style:normal;float:right;color:var(--mu)}
+.sunAcc.open .sunHd{border-radius:0.75rem 0.75rem 0 0}
+.sunBd{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 0.75rem 0.75rem;padding:0.5rem 0.6rem;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.sunBig{border-left:4px solid #FFC94D;padding:0.1rem 0.6rem;margin-bottom:0.4rem}
+.sunBig b{display:block;font-size:1.375rem;color:#FFC94D;line-height:1.15}
+.sunBig span{color:var(--mu);font-size:0.75rem}
+.sunTb>div{display:flex;gap:0.5rem;align-items:baseline;padding:0.12rem 0;border-top:1px solid var(--line)}
+.sunTb span{flex:0 0 5.2rem;color:var(--mu);font-size:0.8rem}
+.sunTb b{flex:0 0 3.6rem}
+.sunTb small{color:var(--mu);font-size:0.75rem}
+.sunPos{margin-top:0.4rem;font-size:0.8125rem;color:var(--mu)}
+.sunPos b{color:var(--tx)}
+.sunSl{display:flex;gap:0.5rem;align-items:center;margin-top:0.45rem}
+.sunSl input{flex:1;min-width:0}
+.sunLb{white-space:nowrap}
+.sunLb span{display:inline-block;transform:translate(-50%,-50%);font-weight:700;font-size:0.75rem;text-shadow:-1px -1px 0 #06202B,1px -1px 0 #06202B,-1px 1px 0 #06202B,1px 1px 0 #06202B}
+.v3on .sunAcc{display:none}
+.ukon .sunAcc{display:none}

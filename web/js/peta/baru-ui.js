@@ -183,6 +183,7 @@
   var UK_TIPS = {
     P: 'Panjang garis yang kamu ukur titik demi titik. Tutup di titik pertama untuk membentuk area.',
     L: 'Luas area. Satukan garis menjadi poligon untuk membuat blok baru atau menandai kategori. Tombol Simpan muncul setelah poligon tertutup.',
+    A: 'Azimut, arah garis terakhir dihitung dari utara searah jarum jam (0° utara, 90° timur, 180° selatan, 270° barat). Singkatan: U utara, TL timur laut, T timur, TG tenggara, S selatan, BD barat daya, B barat, BL barat laut.',
     K: 'Keliling, panjang seluruh sisi poligon. Berguna untuk memperkirakan jalan atau pagar di sekeliling area.'
   };
   function ukRibu(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
@@ -223,7 +224,7 @@
     var add = document.createElement('button'); add.type = 'button'; add.className = 'mzAdd'; add.setAttribute('aria-label', 'Tambah titik'); add.textContent = '+'; box.appendChild(add);
     L.DomEvent.disableClickPropagation(add); add.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     var card = document.createElement('div'); card.className = 'mzR';
-    card.innerHTML = ['P', 'L', 'K'].map(function (k) { return '<div class="mzRow" data-k="' + k + '"><span class="mzL">' + k + '<i class="mzI" data-k="' + k + '" role="button" aria-label="Info ' + k + '">i</i></span><span class="mzV" id="mz' + k + '">–</span></div>'; }).join('');
+    card.innerHTML = ['P', 'A', 'L', 'K'].map(function (k) { return '<div class="mzRow" data-k="' + k + '"><span class="mzL">' + k + '<i class="mzI" data-k="' + k + '" role="button" aria-label="Info ' + k + '">i</i></span><span class="mzV" id="mz' + k + '">–</span></div>'; }).join('');
     box.appendChild(card); L.DomEvent.disableClickPropagation(card);
     var img = document.createElement('div'); img.className = 'mzImg'; img.style.display = 'none'; box.appendChild(img); L.DomEvent.disableClickPropagation(img);
     var imgT = null, imgSeq = 0;
@@ -287,6 +288,12 @@
       $('mzP').textContent = pts.length === 1 && !closed ? pts[0][0].toFixed(5) + ', ' + pts[0][1].toFixed(5) : (pts.length ? fmtLen(len) : '–');
       if (pl && pl.length >= 3) { var f = flat(pl, true); $('mzL').textContent = ukRibu(f.area) + ' m² / ' + (f.area / 10000).toFixed(3).replace('.', ',') + ' ha'; $('mzK').textContent = fmtLen(f.len); }
       else { $('mzL').textContent = '–'; $('mzK').textContent = '–'; }
+      var az = '–';
+      if (!closed && pts.length) {
+        var a0 = pts[pts.length - 1], dy = cp.lat !== undefined ? cp.lat - a0[0] : cp[0] - a0[0], dx = ((cp.lng !== undefined ? cp.lng : cp[1]) - a0[1]) * Math.cos(a0[0] * Math.PI / 180);
+        if (Math.abs(dx) + Math.abs(dy) > 1e-9) { var b = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; az = Math.round(b) + '° ' + ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'][Math.round(b / 45) % 8]; }
+      }
+      $('mzA').textContent = az;
       var empty = !pts.length;
       card.style.display = empty ? 'none' : ''; img.style.display = empty ? 'block' : 'none';
       if (empty) imgUpd(); else { clearTimeout(imgT); imgSeq++; img.textContent = ''; }
@@ -343,7 +350,9 @@
       undo.querySelector('button').onclick = function () { pts = snapPts.map(function (p) { return p.slice(); }); closed = null; undo.style.display = 'none'; clearTimeout(undoT); upd(); };
       clearTimeout(undoT); undoT = setTimeout(function () { undo.style.display = 'none'; }, 4000);
     }
+    map.getContainer().classList.add('ukon');
     function end() {
+      map.getContainer().classList.remove('ukon');
       hideTip(); clearTimeout(undoT);
       map.off('move', upd); window.removeEventListener('resize', place);
       map._lakeDraw = null; HA.ukurBack = null; map.removeLayer(g); if (tkc) tkc.destroy();
