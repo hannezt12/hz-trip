@@ -1275,4 +1275,13 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .sunLb{white-space:nowrap}
 .sunLb span{display:inline-block;transform:translate(-50%,-50%);font-weight:700;font-size:0.75rem;text-shadow:-1px -1px 0 #06202B,1px -1px 0 #06202B,-1px 1px 0 #06202B,1px 1px 0 #06202B}
 .v3on .sunAcc{display:none}
-.ukon .sunAcc{display:none}
+.ukon .sunAcc{margin-top:12.5rem}
+.sunSw{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;font-weight:600;padding:0.1rem 0 0.4rem;margin-bottom:0.3rem;border-bottom:1px solid var(--line)}
+.sunSw input{width:1.4rem;height:1.4rem;accent-color:#FFC94D}
+.sunMini{background:var(--ov);border:1px solid var(--line);border-radius:0.75rem;padding:0.2rem 0.4rem;margin-top:0.25rem}
+.sunMini>div{display:flex;align-items:center;gap:0.3rem;min-height:2.25rem}
+.sunMini b{min-width:5rem;text-align:center}
+.sunB{width:2.25rem;height:2.25rem;border-radius:0.6rem;background:var(--card);border:1px solid var(--line);color:var(--tx);font-size:1.25rem;line-height:1}
+.sunLk{margin-left:auto;background:none;border:0;color:var(--ac);font:inherit;font-size:0.75rem;font-weight:600;padding:0.3rem 0.2rem}
+.sunAcc.open .sunHd{border-radius:0.75rem}
+.sunAcc.open .sunBd{border-radius:0.75rem;border-top:1px solid var(--line);margin-top:0.25rem}

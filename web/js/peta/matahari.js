@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var HA = window.HzApp, S = HA.S, D2R = Math.PI / 180;
-  var ST = { open: false, min: null };
+  var ST = { open: false, on: false, min: null, day: null };
   var RNG = [240, 1200]; // penggeser jam 04.00-20.00
 
   // ---------- hitung (NOAA) ----------
@@ -57,8 +57,8 @@
   }
   function draw(map) {
     if (layer) { layer.remove(); layer = null; }
-    if (!ST.open) return;
-    var o = centre(map), r = calc(S.mapDay || S.today, o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
+    if (!ST.on) return;
+    var o = centre(map), r = calc(dayStr(), o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
     var sz = map.getSize(), len = Math.min(sz.x, sz.y) * 0.42;
     layer = L.layerGroup().addTo(map);
     [[r.azRise, '#FFC94D', 'Terbit ' + hm(r.rise)], [r.azSet, '#FF8A3D', 'Terbenam ' + hm(r.set)]].forEach(function (a) {
@@ -78,52 +78,68 @@
   }
 
   // ---------- kartu ----------
+  function dayStr() { return ST.day || S.mapDay || S.today; }
+  function addDay(str, n) { var p = str.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
   function info(map) {
-    var o = centre(map), day = S.mapDay || S.today, r = calc(day, o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
-    return { o: o, day: day, r: r, t: t, now: now, left: r.set - t };
+    var o = centre(map), day = dayStr(), r = calc(day, o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
+    return { o: o, day: day, r: r, t: t, now: now, left: r.set - t, fajar: t < r.noon };
   }
-  function shortTxt(i) { return '☀ ' + hm(i.t) + ' · ' + Math.round(i.now.az) + '° · ' + (i.now.el < 0 ? 'malam' : 'sisa ' + dur(i.left)); }
-  function bigHtml(i) { return '<b>' + (i.now.el < 0 ? 'Sudah terbenam' : dur(i.left)) + '</b><span>sisa terang pukul ' + hm(i.t) + ' · ' + dmy(i.day) + '</span>'; }
-  function posHtml(i) { return 'Azimut <b>' + Math.round(i.now.az) + '°</b> · tinggi <b>' + Math.round(i.now.el) + '°</b> · ' + (i.now.el < 0 ? 'di bawah cakrawala' : arah(i.now.az)); }
+  function shortTxt(i) { return '☀ ' + hm(i.t) + ' · ' + (i.now.el < 0 ? (i.fajar ? 'fajar' : 'senja') : Math.round(i.now.az) + '° · sisa ' + dur(i.left)); }
+  function bigHtml(i) { return '<b>' + (i.now.el < 0 ? (i.fajar ? 'Fajar' : 'Senja') : dur(i.left)) + '</b><span>' + (i.now.el < 0 ? 'matahari di bawah cakrawala' : 'sisa terang') + ' pukul ' + hm(i.t) + '</span>'; }
+  function posHtml(i) { return 'Azimut <b>' + Math.round(i.now.az) + '°</b> · tinggi <b>' + Math.round(i.now.el) + '°</b> · ' + (i.now.el < 0 ? (i.fajar ? 'fajar' : 'senja') : arah(i.now.az)); }
+  function miniHtml(i) {
+    return '<div class="sunMini"><div><button type="button" class="sunB" data-a="dm" aria-label="Hari sebelumnya">‹</button><b id="sunDy">' + dmy(i.day) + '</b><button type="button" class="sunB" data-a="dp" aria-label="Hari berikutnya">›</button>' + (ST.day ? '<button type="button" class="sunLk" data-a="dl">Ikut Lintasan</button>' : '') + '</div>' +
+      '<div><button type="button" class="sunB" data-a="jm" aria-label="Jam lebih awal">‹</button><b id="sunJm">' + hm(i.t) + '</b><button type="button" class="sunB" data-a="jp" aria-label="Jam lebih akhir">›</button><button type="button" class="sunLk" data-a="now">Sekarang</button></div></div>';
+  }
   function build(map, el) {
-    var i = info(map), r = i.r;
-    if (!ST.open) { el.className = 'sunAcc leaflet-control'; el.innerHTML = '<button type="button" class="sunHd" aria-expanded="false">' + shortTxt(i) + '</button>'; return; }
-    el.className = 'sunAcc open leaflet-control';
-    el.innerHTML = '<button type="button" class="sunHd" aria-expanded="true"><span>' + shortTxt(i) + '</span> <i>▲</i></button>' +
-      '<div class="sunBd"><div class="sunBig">' + bigHtml(i) + '</div>' +
-      '<div class="sunTb"><div><span>Terbit</span><b>' + hm(r.rise) + '</b><small>' + Math.round(r.azRise) + '° ' + arah(r.azRise) + '</small></div>' +
-      '<div><span>Terbenam</span><b>' + hm(r.set) + '</b><small>' + Math.round(r.azSet) + '° ' + arah(r.azSet) + '</small></div>' +
-      '<div><span>Tengah hari</span><b>' + hm(r.noon) + '</b><small>tertinggi ' + Math.round(r.elNoon) + '°</small></div>' +
-      '<div><span>Lama siang</span><b>' + dur(r.day) + '</b><small></small></div></div>' +
-      '<div class="sunPos">' + posHtml(i) + '</div>' +
-      '<div class="sunSl"><input type="range" id="sunRg" min="' + RNG[0] + '" max="' + RNG[1] + '" step="5" value="' + i.t + '" aria-label="Jam"><button type="button" class="btn sm" id="sunNow">Sekarang</button></div></div>';
-    el.querySelector('#sunRg').oninput = function () { ST.min = +this.value; refresh(map, el, true); };
-    el.querySelector('#sunNow').onclick = function () { ST.min = null; refresh(map, el, false); };
+    var i = info(map), r = i.r, h = '<button type="button" class="sunHd" data-a="tog" aria-expanded="' + ST.open + '"><span>' + shortTxt(i) + '</span>' + (ST.open ? ' <i>▲</i>' : '') + '</button>';
+    if (ST.on) h += miniHtml(i);
+    if (ST.open) {
+      h += '<div class="sunBd"><label class="sunSw"><span>Garis matahari di peta</span><input type="checkbox" id="sunOn"' + (ST.on ? ' checked' : '') + '></label><div class="sunBig">' + bigHtml(i) + '</div>' +
+        '<div class="sunTb"><div><span>Terbit</span><b>' + hm(r.rise) + '</b><small>' + Math.round(r.azRise) + '° ' + arah(r.azRise) + '</small></div>' +
+        '<div><span>Terbenam</span><b>' + hm(r.set) + '</b><small>' + Math.round(r.azSet) + '° ' + arah(r.azSet) + '</small></div>' +
+        '<div><span>Tengah hari</span><b>' + hm(r.noon) + '</b><small>tertinggi ' + Math.round(r.elNoon) + '°</small></div>' +
+        '<div><span>Lama siang</span><b>' + dur(r.day) + '</b><small></small></div></div>' +
+        '<div class="sunPos">' + posHtml(i) + '</div>' +
+        '<div class="sunSl"><input type="range" id="sunRg" min="' + RNG[0] + '" max="' + RNG[1] + '" step="5" value="' + i.t + '" aria-label="Jam"></div></div>';
+    }
+    el.className = 'sunAcc leaflet-control' + (ST.open ? ' open' : '');
+    el.innerHTML = h;
+    var rg = el.querySelector('#sunRg'); if (rg) rg.oninput = function () { ST.min = +this.value; slide(map, el); };
   }
-  function refresh(map, el, fromSlider) {
-    if (fromSlider) {
-      var i = info(map), hd = el.querySelector('.sunHd span'); if (hd) hd.textContent = shortTxt(i);
-      var big = el.querySelector('.sunBig'); if (big) big.innerHTML = bigHtml(i);
-      var ps = el.querySelector('.sunPos'); if (ps) ps.innerHTML = posHtml(i);
-    } else build(map, el);
+  function slide(map, el) {
+    var i = info(map), hd = el.querySelector('.sunHd span'); if (hd) hd.textContent = shortTxt(i);
+    var big = el.querySelector('.sunBig'); if (big) big.innerHTML = bigHtml(i);
+    var ps = el.querySelector('.sunPos'); if (ps) ps.innerHTML = posHtml(i);
+    var jm = el.querySelector('#sunJm'); if (jm) jm.textContent = hm(i.t);
     draw(map);
   }
+  function full(map, el) { build(map, el); draw(map); }
+  function stepMin(d) { var t = ST.min == null ? clampMin(nowMin()) : ST.min; ST.min = clampMin(Math.round((t + d) / 5) * 5); }
 
   HA.sunCtl = function (map) {
     var C = L.Control.extend({ options: { position: 'topleft' }, onAdd: function () {
       var el = L.DomUtil.create('div', 'sunAcc leaflet-control');
       L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
       el.addEventListener('click', function (e) {
-        var hd = e.target.closest && e.target.closest('.sunHd'); if (!hd) return;
-        ST.open = !ST.open; build(map, el); draw(map);
+        var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
+        var a = b.getAttribute('data-a');
+        if (a === 'tog') ST.open = !ST.open;
+        else if (a === 'dm') ST.day = addDay(dayStr(), -1);
+        else if (a === 'dp') ST.day = addDay(dayStr(), 1);
+        else if (a === 'dl') ST.day = null;
+        else if (a === 'jm') stepMin(-30);
+        else if (a === 'jp') stepMin(30);
+        else if (a === 'now') ST.min = null;
+        full(map, el);
       });
-      build(map, el);
-      map.on('zoomend moveend resize', function () { if (ST.open) draw(map); });
-      HA.sunRefresh = function () { build(map, el); draw(map); };
-      setInterval(function () { if (ST.min == null && document.getElementById('v-lintasan') && document.getElementById('v-lintasan').classList.contains('on')) { var hd = el.querySelector('.sunHd'); if (!ST.open) build(map, el); } }, 60000);
+      el.addEventListener('change', function (e) { if (e.target && e.target.id === 'sunOn') { ST.on = e.target.checked; full(map, el); } });
+      map.on('zoomend moveend resize', function () { if (ST.on) draw(map); });
+      HA.sunRefresh = function () { full(map, el); };
+      setInterval(function () { if (ST.min == null && !(el.querySelector('#sunRg') && document.activeElement && document.activeElement.id === 'sunRg')) full(map, el); }, 60000);
+      full(map, el);
       return el;
     } });
     new C().addTo(map);
   };
-  // tanggal Lintasan berubah -> hitung ulang
 })();
