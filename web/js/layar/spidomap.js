@@ -328,6 +328,7 @@
     $('pbSpd').style.color = col;
     var d = new Date(c.t);
     $('pbClk').textContent = T.pad(d.getHours()) + '.' + T.pad(d.getMinutes()) + '.' + T.pad(d.getSeconds());
+    if (HA.sunPb) HA.sunPb(d);
     $('pbSl').value = String(HA.PB.len ? Math.round(HA.PB.pos / HA.PB.len * 1000) : 0);
   }
   function pbTick(ts) {

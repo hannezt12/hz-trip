@@ -1,8 +1,8 @@
-/* HZ Trip - Matahari di Lintasan: akordion kiri atas peta, garis terbit/terbenam/sekarang, tanggal ikut Lintasan */
+/* HZ Trip - Matahari di Lintasan: pil+kartu kiri atas, panel LIN.MAT 3 baris di bawah, garis lengket di tengah layar */
 (function () {
   'use strict';
-  var HA = window.HzApp, S = HA.S, D2R = Math.PI / 180;
-  var ST = { open: false, on: false, min: null, day: null };
+  var HA = window.HzApp, S = HA.S, D2R = Math.PI / 180, NS = 'http://www.w3.org/2000/svg';
+  var ST = { open: false, on: false, min: null, day: null, follow: false, shown: false, pbMin: null };
   var RNG = [240, 1200]; // penggeser jam 04.00-20.00
 
   // ---------- hitung (NOAA) ----------
@@ -27,118 +27,153 @@
   function hm(m) { m = Math.round(m); var h = Math.floor(m / 60) % 24, n = ((m % 60) + 60) % 60; return (h < 10 ? '0' : '') + h + '.' + (n < 10 ? '0' : '') + n; }
   function dur(m) { m = Math.max(0, Math.round(m)); var h = Math.floor(m / 60), n = m % 60; return h ? h + ' j ' + n + ' m' : n + ' m'; }
   var ARAH = ['Utara', 'Timur laut', 'Timur', 'Tenggara', 'Selatan', 'Barat daya', 'Barat', 'Barat laut'];
+  var ABR = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
   function arah(a) { return ARAH[Math.round(a / 45) % 8]; }
-  function dmy(s) { var p = s.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function abr(a) { return ABR[Math.round(a / 45) % 8]; }
   function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
   function clampMin(m) { return Math.max(RNG[0], Math.min(RNG[1], m)); }
   HA.sunCalc = calc;
 
-  // ---------- titik pusat: master induk (yang memuat tengah peta, atau pertama) ----------
-  function bbox(pts) { var a = 90, b = -90, c = 180, d = -180; pts.forEach(function (p) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); }); return [a, b, c, d]; }
-  function centre(map) {
-    var ms = (S.settings.masters || []).filter(function (m) { return m && m.pts && m.pts.length >= 3 && m.parent == null; });
-    if (ms.length) {
-      var c = map.getCenter(), pick = ms[0];
-      ms.forEach(function (m) { var b = bbox(m.pts); if (c.lat >= b[0] && c.lat <= b[1] && c.lng >= b[2] && c.lng <= b[3]) pick = m; });
-      var b2 = bbox(pick.pts), mc = L.latLng((b2[0] + b2[1]) / 2, (b2[2] + b2[3]) / 2);
-      if (map.getBounds().contains(mc)) return mc;
-    }
-    return map.getCenter();
-  }
-
-  // ---------- peta ----------
-  var layer = null;
-  function endPt(map, o, az, len) {
-    var p = map.latLngToLayerPoint(o), r = az * D2R;
-    return map.layerPointToLatLng(L.point(p.x + len * Math.sin(r), p.y - len * Math.cos(r)));
-  }
-  function lbl(ll, txt, col) {
-    return L.marker(ll, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sunLb', html: '<span style="color:' + col + '">' + txt + '</span>', iconSize: [0, 0] }) });
+  // ---------- gambar di layar: garis lengket di tengah peta (SVG di atas peta, tidak ikut bergeser) ----------
+  var svg = null;
+  function mk(n, a) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function txt(x, y, s, col, w) {
+    var t = mk('text', { x: Math.max(32, Math.min(w - 32, x)), y: y, 'text-anchor': 'middle', 'dominant-baseline': 'middle', fill: col, 'font-size': 13, 'font-weight': 700, stroke: '#06202B', 'stroke-width': 3.5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' });
+    t.textContent = s; return t;
   }
   function draw(map) {
-    if (layer) { layer.remove(); layer = null; }
-    if (!ST.on) return;
-    var o = centre(map), r = calc(dayStr(), o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
-    var sz = map.getSize(), len = Math.min(sz.x, sz.y) * 0.42;
-    layer = L.layerGroup().addTo(map);
+    if (!ST.on) { if (svg) svg.style.display = 'none'; return; }
+    var sz = map.getSize(); if (!sz.x || !sz.y) return;
+    if (!svg || !svg.parentNode) { svg = mk('svg', { 'class': 'sunSvg' }); map.getContainer().appendChild(svg); }
+    svg.style.display = ''; svg.setAttribute('viewBox', '0 0 ' + sz.x + ' ' + sz.y);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var o = map.getCenter(), r = calc(dayStr(), o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
+    var cx = sz.x / 2, cy = sz.y / 2, len = Math.min(sz.x, sz.y) * 0.42;
+    function pt(az, f) { var a = az * D2R; return [cx + len * f * Math.sin(a), cy - len * f * Math.cos(a)]; }
+    function ln(az, col, dash) {
+      var e = pt(az, 1);
+      svg.appendChild(mk('line', { x1: cx, y1: cy, x2: e[0], y2: e[1], stroke: '#06202B', 'stroke-opacity': .45, 'stroke-width': 6, 'stroke-linecap': 'round' }));
+      var l = mk('line', { x1: cx, y1: cy, x2: e[0], y2: e[1], stroke: col, 'stroke-width': 3, 'stroke-linecap': 'round' }); if (dash) l.setAttribute('stroke-dasharray', '8 7'); svg.appendChild(l);
+    }
     [[r.azRise, '#FFC94D', 'Terbit ' + hm(r.rise)], [r.azSet, '#FF8A3D', 'Terbenam ' + hm(r.set)]].forEach(function (a) {
-      var e = endPt(map, o, a[0], len);
-      L.polyline([o, e], { color: '#06202B', weight: 6, opacity: .45, interactive: false }).addTo(layer);
-      L.polyline([o, e], { color: a[1], weight: 3, interactive: false }).addTo(layer);
-      lbl(endPt(map, o, a[0], len * 0.8), a[2], a[1]).addTo(layer);
+      ln(a[0], a[1]); var p = pt(a[0], 0.8); svg.appendChild(txt(p[0], p[1] - 12, a[2], a[1], sz.x));
     });
     if (now.el > -1) {
-      var e2 = endPt(map, o, now.az, len);
-      L.polyline([o, e2], { color: '#06202B', weight: 6, opacity: .45, interactive: false }).addTo(layer);
-      L.polyline([o, e2], { color: '#FFFFFF', weight: 3, dashArray: '8 7', interactive: false }).addTo(layer);
-      L.circleMarker(endPt(map, o, now.az, len * 0.6), { radius: 11, color: '#fff', weight: 2, fillColor: '#FFE27A', fillOpacity: 1, interactive: false }).addTo(layer);
-      lbl(endPt(map, o, now.az, len * 0.9), hm(t), '#FFFFFF').addTo(layer);
+      ln(now.az, '#FFFFFF', true);
+      var p2 = pt(now.az, 0.6); svg.appendChild(mk('circle', { cx: p2[0], cy: p2[1], r: 11, fill: '#FFE27A', stroke: '#fff', 'stroke-width': 2 }));
+      var p3 = pt(now.az, 0.9); svg.appendChild(txt(p3[0], p3[1] + 14, hm(t), '#FFFFFF', sz.x));
     }
-    L.circleMarker(o, { radius: 6, color: '#fff', weight: 2, fillColor: '#7FB2FF', fillOpacity: 1, interactive: false }).addTo(layer);
+    svg.appendChild(mk('circle', { cx: cx, cy: cy, r: 6, fill: '#7FB2FF', stroke: '#fff', 'stroke-width': 2 }));
   }
 
-  // ---------- kartu ----------
+  // ---------- data ----------
   function dayStr() { return ST.day || S.mapDay || S.today; }
   function addDay(str, n) { var p = str.split('-').map(Number), d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2); }
   function info(map) {
-    var o = centre(map), day = dayStr(), r = calc(day, o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
+    var o = map.getCenter(), day = dayStr(), r = calc(day, o.lat, o.lng), t = ST.min == null ? clampMin(nowMin()) : ST.min, now = r.pos(t);
     return { o: o, day: day, r: r, t: t, now: now, left: r.set - t, fajar: t < r.noon };
   }
   function shortTxt(i) { return '☀ ' + hm(i.t) + ' · ' + (i.now.el < 0 ? (i.fajar ? 'fajar' : 'senja') : Math.round(i.now.az) + '° · sisa ' + dur(i.left)); }
   function bigHtml(i) { return '<b>' + (i.now.el < 0 ? (i.fajar ? 'Fajar' : 'Senja') : dur(i.left)) + '</b><span>' + (i.now.el < 0 ? 'matahari di bawah cakrawala' : 'sisa terang') + ' pukul ' + hm(i.t) + '</span>'; }
   function posHtml(i) { return 'Azimut <b>' + Math.round(i.now.az) + '°</b> · tinggi <b>' + Math.round(i.now.el) + '°</b> · ' + (i.now.el < 0 ? (i.fajar ? 'fajar' : 'senja') : arah(i.now.az)); }
+  function lineTxt(i) { return (i.now.el < 0 ? (i.fajar ? 'Fajar' : 'Senja') : 'Elv ' + Math.round(i.now.el) + '°') + ' az ' + Math.round(i.now.az) + '° ' + abr(i.now.az); }
+
+  // ---------- pil + kartu (kiri atas) ----------
   function build(map, el) {
     var i = info(map), r = i.r, h = '<button type="button" class="sunHd" data-a="tog" aria-expanded="' + ST.open + '"><span>' + shortTxt(i) + '</span>' + (ST.open ? ' <i>▲</i>' : '') + '</button>';
     if (ST.open) {
-      h += '<div class="sunBd"><label class="sunSw"><span>Garis matahari di peta</span><input type="checkbox" id="sunOn"' + (ST.on ? ' checked' : '') + '></label>' + (ST.on ? '<button type="button" class="btn" data-a="sh" style="width:100%;margin-bottom:0.4rem">Tanggal dan jam</button>' : '') + '<div class="sunBig">' + bigHtml(i) + '</div>' +
+      h += '<div class="sunBd"><label class="sunSw"><span>Garis matahari di peta</span><input type="checkbox" id="sunOn"' + (ST.on ? ' checked' : '') + '></label><div class="sunBig">' + bigHtml(i) + '</div>' +
         '<div class="sunTb"><div><span>Terbit</span><b>' + hm(r.rise) + '</b><small>' + Math.round(r.azRise) + '° ' + arah(r.azRise) + '</small></div>' +
         '<div><span>Terbenam</span><b>' + hm(r.set) + '</b><small>' + Math.round(r.azSet) + '° ' + arah(r.azSet) + '</small></div>' +
         '<div><span>Tengah hari</span><b>' + hm(r.noon) + '</b><small>tertinggi ' + Math.round(r.elNoon) + '°</small></div>' +
         '<div><span>Lama siang</span><b>' + dur(r.day) + '</b><small></small></div></div>' +
-        '<div class="sunPos">' + posHtml(i) + '</div>' +
-        '<div class="sunSl"><input type="range" id="sunRg" min="' + RNG[0] + '" max="' + RNG[1] + '" step="5" value="' + i.t + '" aria-label="Jam"></div></div>';
+        '<div class="sunPos">' + posHtml(i) + '</div></div>';
     }
     el.className = 'sunAcc leaflet-control' + (ST.open ? ' open' : '');
     el.innerHTML = h;
-    var rg = el.querySelector('#sunRg'); if (rg) rg.oninput = function () { ST.min = +this.value; slide(map, el); };
   }
   function slide(map, el) {
     var i = info(map), hd = el.querySelector('.sunHd span'); if (hd) hd.textContent = shortTxt(i);
     var big = el.querySelector('.sunBig'); if (big) big.innerHTML = bigHtml(i);
     var ps = el.querySelector('.sunPos'); if (ps) ps.innerHTML = posHtml(i);
-    if (typeof sheetSync === 'function') sheetSync();
+    panelSync();
     draw(map);
   }
-  function full(map, el) { build(map, el); draw(map); }
-  function stepMin(d) { var t = ST.min == null ? clampMin(nowMin()) : ST.min; ST.min = clampMin(Math.round((t + d) / 5) * 5); }
+  function full(map, el) { build(map, el); panelSync(); draw(map); fabSync(); }
 
-  // ---------- panel bawah (tempat yang sama dengan sheet TANGGAL Lintasan) ----------
-  var CTL = null, SVGL = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>', SVGR = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
-  function hhmm(m) { return hm(m).replace('.', ':'); }
-  function sheetSync() {
-    var d = document.getElementById('sunD'), t = document.getElementById('sunT'); if (!d || !CTL) return;
-    var i = info(CTL.map); d.value = i.day; t.value = hhmm(i.t);
+  // ---------- panel LIN.MAT (bawah, 3 baris: 1.5 + 2.25 + 2.25 rem) ----------
+  var CTL = null, FAB = null;
+  var IC = function (p, w) { return '<svg width="' + (w || 20) + '" height="' + (w || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>'; };
+  var SVGL = IC('<path d="M15 5l-7 7 7 7"/>'), SVGR = IC('<path d="M9 5l7 7-7 7"/>'), SVGM = IC('<path d="M5 12h14"/>', 18);
+  var SVGRT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16"/></svg>';
+  var SVGNW = IC('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>', 20);
+  var SVGSUN = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/></svg>';
+  function $(x) { return document.getElementById(x); }
+  function track(r) {
+    var a = ((r.rise - RNG[0]) / (RNG[1] - RNG[0]) * 100), b = ((r.set - RNG[0]) / (RNG[1] - RNG[0]) * 100), N = '#2B3544', D = '#9A7A22', T = '#FFFFFF';
+    a = Math.max(0, Math.min(100, a)); b = Math.max(0, Math.min(100, b));
+    return 'linear-gradient(90deg,' + N + ' 0,' + N + ' ' + (a - .5) + '%,' + T + ' ' + (a - .5) + '%,' + T + ' ' + (a + .5) + '%,' + D + ' ' + (a + .5) + '%,' + D + ' ' + (b - .5) + '%,' + T + ' ' + (b - .5) + '%,' + T + ' ' + (b + .5) + '%,' + N + ' ' + (b + .5) + '%,' + N + ' 100%)';
   }
-  function sheetApply() { full(CTL.map, CTL.el); sheetSync(); }
-  function openSheetSun() {
-    if (!CTL) return;
+  function panelSync() {
+    if (!CTL || !$('sunPn')) return;
     var i = info(CTL.map);
-    HA.openSheet('<div class="grab"></div><div class="bth"><div class="st">MATAHARI</div><button class="btn pri" id="sunOk">Selesai</button></div>' +
-      '<div class="row" style="gap:6px;margin-top:8px;align-items:center"><button class="ib" id="sunP" aria-label="Hari sebelumnya">' + SVGL + '</button><input type="date" id="sunD" value="' + i.day + '" style="flex:1;height:2.5rem"><button class="ib" id="sunN" aria-label="Hari berikutnya">' + SVGR + '</button></div>' +
-      '<div class="row" style="gap:6px;margin-top:8px;align-items:center"><button class="ib" id="sunJ1" aria-label="Jam lebih awal">' + SVGL + '</button><input type="time" id="sunT" step="300" value="' + hhmm(i.t) + '" style="flex:1;height:2.5rem"><button class="ib" id="sunJ2" aria-label="Jam lebih akhir">' + SVGR + '</button></div>' +
-      '<div class="row" style="gap:8px;margin-top:8px"><button class="btn" id="sunLk" style="flex:1">Ikut Lintasan</button><button class="btn" id="sunNw" style="flex:1">Sekarang</button></div>');
-    var $ = function (x) { return document.getElementById(x); };
-    $('scrim').classList.remove('on'); $('sheet').classList.add('cmp');
-    $('sunOk').onclick = function () { HA.closeSheet(); };
-    $('sunP').onclick = function () { ST.day = addDay(dayStr(), -1); sheetApply(); };
-    $('sunN').onclick = function () { ST.day = addDay(dayStr(), 1); sheetApply(); };
-    $('sunD').onchange = function () { if (this.value) { ST.day = this.value; sheetApply(); } };
-    $('sunJ1').onclick = function () { stepMin(-30); sheetApply(); };
-    $('sunJ2').onclick = function () { stepMin(30); sheetApply(); };
-    $('sunT').onchange = function () { var v = (this.value || '').split(':'); if (v.length > 1) { ST.min = clampMin(+v[0] * 60 + +v[1]); sheetApply(); } };
-    $('sunLk').onclick = function () { ST.day = null; sheetApply(); };
-    $('sunNw').onclick = function () { ST.min = null; sheetApply(); };
+    $('sunIn').textContent = lineTxt(i); $('sunT').textContent = hm(i.t);
+    var rg = $('sunRg'); rg.value = i.t; rg.disabled = ST.follow; rg.style.setProperty('--sunTrk', track(i.r));
+    if ($('sunD') !== document.activeElement) $('sunD').value = i.day;
+    $('sunFk').checked = ST.follow;
   }
+  function apply() { if (CTL) full(CTL.map, CTL.el); }
+  function openPanel() {
+    if (!CTL) return;
+    ST.shown = true;
+    HA.openSheet('<div class="sunPn" id="sunPn">' +
+      '<div class="sunR1"><label class="sunFl" title="Ikuti lintasan"><input type="checkbox" id="sunFk" aria-label="Ikuti lintasan">' + SVGRT + '</label><span id="sunIn"></span><button type="button" class="sunMin" id="sunMn" aria-label="Sembunyikan panel matahari">' + SVGM + '</button></div>' +
+      '<div class="sunR2"><button type="button" class="ib" id="sunP" aria-label="Hari sebelumnya">' + SVGL + '</button><input type="date" id="sunD"><button type="button" class="ib" id="sunN" aria-label="Hari berikutnya">' + SVGR + '</button></div>' +
+      '<div class="sunR3"><input type="range" id="sunRg" min="' + RNG[0] + '" max="' + RNG[1] + '" step="5" aria-label="Jam"><b id="sunT"></b><button type="button" class="sunNw" id="sunNw" aria-label="Sekarang">' + SVGNW + '</button></div></div>');
+    $('scrim').classList.remove('on'); $('sheet').classList.add('cmp'); $('sheet').classList.add('sunSh');
+    HA.onSheetClose = function () { ST.shown = false; $('sheet').classList.remove('sunSh'); fabSync(); };
+    $('sunMn').onclick = function () { HA.closeSheet(); };
+    $('sunP').onclick = function () { ST.day = addDay(dayStr(), -1); apply(); };
+    $('sunN').onclick = function () { ST.day = addDay(dayStr(), 1); apply(); };
+    $('sunD').onchange = function () { if (this.value) { ST.day = this.value; apply(); } };
+    $('sunRg').oninput = function () { ST.min = +this.value; slide(CTL.map, CTL.el); };
+    $('sunNw').onclick = function () { ST.min = null; ST.day = S.today; ST.follow = false; apply(); };
+    $('sunFk').onchange = function () {
+      ST.follow = this.checked;
+      if (ST.follow) {
+        if (HA.PB && HA.PB.open && ST.pbMin != null) ST.min = clampMin(ST.pbMin);
+        else HA.toast('Putar lintasan dulu, jam akan mengikuti');
+      }
+      apply();
+    };
+    fabSync(); panelSync();
+  }
+  function closePanel() { if (ST.shown && $('sunPn')) HA.closeSheet(); else ST.shown = false; fabSync(); }
+
+  // ---------- tombol bulat (kanan bawah, paling atas): muncul saat garis menyala dan panel disembunyikan ----------
+  function fabSync() {
+    if (!FAB) return;
+    var show = ST.on && !ST.shown;
+    FAB.style.display = show ? '' : 'none';
+    if (show && FAB.parentNode && FAB.parentNode.firstChild !== FAB) FAB.parentNode.insertBefore(FAB, FAB.parentNode.firstChild);
+  }
+  function makeFab(map) {
+    var C = L.Control.extend({ options: { position: 'bottomright' }, onAdd: function () {
+      var b = L.DomUtil.create('button', 'locbtn sunFab leaflet-control'); b.type = 'button'; b.setAttribute('aria-label', 'Buka panel matahari'); b.innerHTML = SVGSUN; b.style.display = 'none';
+      L.DomEvent.disableClickPropagation(b);
+      b.addEventListener('click', function () { openPanel(); });
+      FAB = b; return b;
+    } });
+    new C().addTo(map);
+  }
+
+  // ---------- Ikuti lintasan: jam titik yang sedang diputar ----------
+  HA.sunPb = function (d) {
+    var m = d.getHours() * 60 + d.getMinutes(); ST.pbMin = m;
+    if (!ST.on || !ST.follow || !CTL) return;
+    var c = clampMin(m); if (c === ST.min) return;
+    ST.min = c; slide(CTL.map, CTL.el);
+  };
 
   HA.sunCtl = function (map) {
     var C = L.Control.extend({ options: { position: 'topleft' }, onAdd: function () {
@@ -146,19 +181,20 @@
       L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el);
       el.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
-        var a = b.getAttribute('data-a');
-        if (a === 'tog') ST.open = !ST.open;
-        else if (a === 'sh') { openSheetSun(); return; }
+        if (b.getAttribute('data-a') === 'tog') ST.open = !ST.open;
         full(map, el);
       });
-      el.addEventListener('change', function (e) { if (e.target && e.target.id === 'sunOn') { ST.on = e.target.checked; full(map, el); if (ST.on) openSheetSun(); else if (document.getElementById('sunOk')) HA.closeSheet(); } });
-      map.on('zoomend moveend resize', function () { if (ST.on) draw(map); });
+      el.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'sunOn') { ST.on = e.target.checked; full(map, el); if (ST.on) openPanel(); else closePanel(); }
+      });
+      map.on('zoomend moveend resize', function () { if (ST.on) { draw(map); panelSync(); } });
       HA.sunRefresh = function () { full(map, el); };
-      setInterval(function () { if (ST.min == null && !(el.querySelector('#sunRg') && document.activeElement && document.activeElement.id === 'sunRg')) full(map, el); }, 60000);
+      setInterval(function () { if (ST.min == null && !(document.activeElement && document.activeElement.id === 'sunRg')) full(map, el); }, 60000);
       CTL = { map: map, el: el };
       full(map, el);
       return el;
     } });
     new C().addTo(map);
+    makeFab(map);
   };
 })();
