@@ -1310,3 +1310,52 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .sunR3 b{flex:0 0 auto;min-width:3.4rem;text-align:right;font-family:var(--cond);font-size:1.375rem;font-weight:700;font-variant-numeric:tabular-nums}
 .sunNw{flex:0 0 auto;width:3.5rem;height:3.5rem;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--tx);display:flex;align-items:center;justify-content:center;padding:0}
 .sunFab svg{stroke:#FFC94D}
+
+/* v0.27.54 - Edit layer PDF */
+#pdfZoom .pzb{padding:0.5rem 1rem 0.25rem;border-top:1px solid var(--line);background:var(--bg)}
+#pdfZoom .pzb .lylist{max-height:32vh}
+
+/* v0.27.55 - kartu titik dan panel mini (sama dengan My Trip) */
+#lkCard,#lkMini{position:absolute;z-index:540;left:0.625rem;right:5.6rem;background:#000;color:#fff;border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28);border-radius:0.875rem;padding:0.75rem;display:none;touch-action:pan-y}
+#lkCard.on,#lkMini.on{display:block}
+#lkCard{bottom:7.6rem;max-height:56%;overflow-y:auto}
+#lkMini{bottom:1.75rem;padding:0.5rem 0.625rem}
+#lkMini.on{display:flex;align-items:center;gap:0.5rem}
+#lkMini .btn{min-width:2.75rem;height:2.5rem;padding:0 0.5rem;background:#222;color:#fff;border:1px solid #555;border-radius:0.75rem}
+#lkMini .btn:disabled{opacity:.35}
+#lkMini .tx{flex:1;min-width:0;font-weight:700;font-size:0.9375rem;line-height:1.25}
+#lkMini .tx small{font-weight:400;color:#cfd8dc;font-size:0.8125rem}
+#lkCard .mch{display:flex;align-items:center;gap:0.5rem}
+#lkCard .mch b{font-family:var(--cond);font-size:1.375rem}
+#lkCard .tag{font-size:0.75rem;font-weight:700;border-radius:0.5rem;padding:0.1rem 0.45rem;color:#fff}
+#lkCard .tag.p{background:#3B82F6}#lkCard .tag.k{background:#FF5B50}
+#lkCard .mcnote{margin:0.4rem 0;padding:0.5rem 0.6rem;background:#1d2a30;border-left:4px solid #3B82F6;border-radius:0.5rem;font-size:1rem;font-weight:600;white-space:pre-wrap}
+#lkCard .mc2{color:#cfd8dc;font-size:0.9375rem;margin-top:0.125rem}
+#lkCard .mc2 b{font-family:inherit;font-size:inherit}
+#lkCard .prv{display:block;color:#8a949b;font-size:0.75rem}
+#lkCard .mcwarn{margin-top:0.35rem;font-size:0.8125rem;font-weight:700;color:#F5C518}
+#lkCard .mcwarn.r{color:#FF8A80}
+#lkCard .xy{display:flex;align-items:center;justify-content:space-between;gap:0.5rem;font-weight:700;color:#fff}
+#lkCard .cp{flex:none;width:2.75rem;height:2.75rem;margin:-0.4rem -0.4rem -0.4rem 0;border:0;border-radius:0.625rem;background:#10181c;color:#fff;display:flex;align-items:center;justify-content:center}
+#lkCard .ag{color:#4ADE80}#lkCard .ay{color:#FFD54F}#lkCard .ar{color:#FF6B6B}
+#lkCard .rw,#lkCard .rw2{display:flex;justify-content:space-between;align-items:stretch;margin-top:0.5rem}
+#lkCard .btn.nav{width:70%;height:3.5rem;background:#1FA54A;color:#fff;border:0;border-radius:0.75rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;font-family:var(--cond);font-weight:700;font-size:1.375rem;letter-spacing:.05em}
+#lkCard .btn.mp{width:25%;height:3.5rem;border-radius:0.75rem;font-family:var(--cond);font-weight:700;font-size:1.0625rem;padding:0;background:#222;color:#fff;border:1px solid #555}
+#lkCard .btn.dl{width:30%;height:2.75rem;background:#C62828;color:#fff;border:0;border-radius:0.75rem;font-weight:700;font-size:1rem;padding:0}
+#lkCard .btn.sd{width:30%;height:2.75rem;border-radius:0.75rem;padding:0;display:flex;align-items:center;justify-content:center;background:#222;color:#fff;border:1px solid #555}
+.lkIdb{display:flex;gap:0.5rem;margin-top:0.25rem;min-width:0}
+.lkIdb .k{flex:none;width:3.75rem;font-size:0.6875rem;color:#7f929b;letter-spacing:.05em;padding-top:0.3rem}
+.lkIdb .idt{flex:1;min-width:0}
+.lkIdb .mq{overflow:hidden;white-space:nowrap;font-size:0.9375rem;color:#cfd8dc}
+.lkIdb .mq b{color:#fff;font-weight:700;font-family:inherit;font-size:inherit}
+.lkIdb .mq.sp{font-size:0.8125rem;color:#93A4AD}
+.lkIdb.sm .mq{font-size:0.8125rem}
+.lkIdb i.o{font-style:normal;color:#ffb74d;font-size:0.8125rem}
+.mq>span{display:inline-block}
+.mq>span.run{animation:mqr linear infinite;padding-right:1.5rem}
+@keyframes mqr{0%,22%{transform:translateX(0)}100%{transform:translateX(var(--d))}}
+.mq:active>span{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.mq>span.run{animation:none}.mq{text-overflow:ellipsis}}
+.lkDot{display:inline-block;width:0.7rem;height:0.7rem;border-radius:50%;margin-right:0.6rem;border:2px solid #fff;flex:none}
+.lkDot.y{background:#F5C518}.lkDot.r{background:#FF5B50}.lkDot.b{background:#3B82F6}.lkDot.f{background:#FF5B50;box-shadow:0 0 0 2px #fff}
+.lkIdb .idt{text-align:left}#lkCard{text-align:left}

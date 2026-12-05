@@ -100,12 +100,12 @@
             });
           },
           // penampil layar penuh: cubit / seret / ketuk dua kali; dirender ulang tajam di zoom saat ini
-          viewer: function (pageNo, hidden, title) {
+          viewer: function (pageNo, hidden, title, ext) {
             apply(hidden);
             return doc.getPage(Math.min(Math.max(1, pageNo || 1), doc.numPages)).then(function (page) {
               var v1 = page.getViewport({ scale: 1 }), el = document.createElement('div');
               el.id = 'pdfZoom';
-              el.innerHTML = '<div class="cal-h"><b>' + (title || 'Periksa gambar') + '</b><button class="btn sm" id="pzOk">Tutup</button></div><div class="pzs"><canvas></canvas></div><div class="pzh">Cubit untuk zoom · seret untuk geser · ketuk dua kali untuk perbesar</div>';
+              el.innerHTML = '<div class="cal-h"><b>' + (title || 'Periksa gambar') + '</b><button class="btn sm" id="pzOk">Tutup</button></div><div class="pzs"><canvas></canvas></div>' + (ext && ext.html ? '<div class="pzb">' + ext.html + '</div>' : '') + '<div class="pzh">Cubit untuk zoom · seret untuk geser · ketuk dua kali untuk perbesar</div>';
               document.body.appendChild(el);
               var st = el.querySelector('.pzs'), cv = el.querySelector('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
               var SW = st.clientWidth, SH = st.clientHeight, fit = Math.min(SW / v1.width, SH / v1.height);
@@ -171,8 +171,9 @@
               st.addEventListener('wheel', function (e) { var p = pos(e); zoomAt(p.x, p.y, V.z * (e.deltaY < 0 ? 1.25 : 0.8)); later(); e.preventDefault(); }, { passive: false });
               function close() { dead = true; clearTimeout(tm); if (task) { try { task.cancel(); } catch (e) {} } el.remove(); }
               el.querySelector('#pzOk').onclick = close;
+              if (ext && ext.ready) ext.ready(el, { rerender: render, close: close });
               render();
-              return { close: close };
+              return { close: close, rerender: render };
             });
           },
           close: function () { try { doc.destroy(); } catch (e) {} },
@@ -212,7 +213,9 @@
                 });
               }
               return next(0).then(function () {
-                var meta = { id: id, name: opt.name || 'Peta', W: W, H: H, levels: levels, cal: null, on: true, bytes: bytes, edit: { keyBg: false, tol: 6, boost: 100, crop: null, erase: [] }, pv: { x0: page.view[0], y0: page.view[1], x1: page.view[2], y1: page.view[3], rot: page.rotate || 0, s: full } };
+                return putTile(id + '|pdf', file).then(function () { return file.size; }, function () { return 0; });
+              }).then(function (pdfSize) {
+                var meta = { id: id, name: opt.name || 'Peta', W: W, H: H, levels: levels, cal: null, on: true, bytes: bytes, edit: { keyBg: false, tol: 6, boost: 100, crop: null, erase: [] }, hid: JSON.parse(JSON.stringify(opt.hidden || {})), pg: opt.page || 1, pdf: pdfSize, pv: { x0: page.view[0], y0: page.view[1], x1: page.view[2], y1: page.view[3], rot: page.rotate || 0, s: full } };
                 // teks nomor blok (bila PDF menyimpannya sebagai teks): dipakai untuk menamai blok otomatis
                 return page.getTextContent().then(function (tc) {
                   var labs = [];
@@ -1069,5 +1072,5 @@
     });
   }
 
-  root.HzOverlay = { readGeo: readGeo, applyGeo: applyGeo, regionAt: regionAt, utmToLL: utmToLL, rasterAt: rasterAt, exportOverlay: exportOverlay, importOverlayFile: importOverlayFile, openPdf: openPdf, clean: clean, affOf: affOf, infoAff: infoAff, tune: tune, importPdf: importPdf, delOverlay: delOverlay, makeLayer: makeLayer, affineOf: affineOf, toLLFn: toLLFn, info: info, residual: residual, calibrate: calibrate, TS: TS };
+  root.HzOverlay = { getPdf: function (id) { return getTile(id + '|pdf'); }, readGeo: readGeo, applyGeo: applyGeo, regionAt: regionAt, utmToLL: utmToLL, rasterAt: rasterAt, exportOverlay: exportOverlay, importOverlayFile: importOverlayFile, openPdf: openPdf, clean: clean, affOf: affOf, infoAff: infoAff, tune: tune, importPdf: importPdf, delOverlay: delOverlay, makeLayer: makeLayer, affineOf: affineOf, toLLFn: toLLFn, info: info, residual: residual, calibrate: calibrate, TS: TS };
 })(window);

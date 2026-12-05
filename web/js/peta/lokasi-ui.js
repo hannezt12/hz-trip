@@ -23,7 +23,11 @@
   }
   function list() { if (!Array.isArray(S.settings.kiriman)) S.settings.kiriman = []; S.settings.kiriman.forEach(nz); return S.settings.kiriman; }
   function find(id) { var a = list(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
-  function lab(m) { return String(m.nt || m.pan || '-').slice(0, 10); }
+  function lab(m) { return String(m.nt || m.pan || '-').slice(0, 12); }
+  function labd(m) { // nama untuk tampilan: ponsel kedua orang yang sama diberi ² setelah dua huruf awal (tidak masuk berkas)
+    var t = lab(m); if (m.own || !phone2(m)) return t;
+    return /^[A-Za-z]{2}/.test(t) ? t.slice(0, 2) + '²' + t.slice(2) : t + '²';
+  }
   function isReal(m) { return m.src === 'kamera' || m.src === 'gps'; }
 
   // ---------- kode terenkripsi (harus sama persis dengan My Trip) ----------
@@ -51,6 +55,7 @@
   function prof() {
     var p = S.settings.profil; if (!p) return null;
     if (p.pan == null && p.depan) { p.pan = String(p.depan).split(/\s+/)[0].replace(/[^A-Za-z]/g, '').slice(0, 8); p.leng = String(p.depan + (p.belakang ? ' ' + p.belakang : '')).slice(0, 40); delete p.depan; delete p.belakang; }
+    if (p.pan && p.leng && p.nip && !p.at) { p.at = Date.now(); }
     return p.pan && /^[A-Za-z]{2,8}$/.test(p.pan) && p.leng && p.nip ? p : null;
   }
   function model() {
@@ -80,7 +85,7 @@
       var a = $('pfP').value.trim(), l = $('pfL').value.trim().replace(/\s+/g, ' '), n = $('pfN').value.replace(/\s/g, ''), msg = '';
       if (!/^[A-Za-z]{2,8}$/.test(a)) msg = 'Nama panggilan 2-8 huruf, tanpa spasi.'; else if (l.length < 2) msg = 'Nama lengkap wajib diisi (2-40 karakter).'; else if (!/^(\d{4}|\d{6})$/.test(n)) msg = 'NIP harus tepat 4 atau 6 angka.';
       if (msg) { $('pfM').textContent = msg; return; }
-      S.settings.profil = { pan: a, leng: l, nip: n }; save(); closeSheet(); toast('Profil tersimpan');
+      var po = S.settings.profil || {}; S.settings.profil = { pan: a, leng: l, nip: n, at: (po.pan === a && po.leng === l && po.nip === n && po.at) ? po.at : Date.now() }; save(); closeSheet(); toast('Profil tersimpan');
       if (HA.renderSetMenu) HA.renderSetMenu();
       if (done) done();
     };
@@ -97,11 +102,14 @@
   }
 
   // ---------- berkas KML (format My Trip fmt 2) ----------
-  function payload(m) {
-    return { v: 2, app: 'HZ Trip', id: m.id, t: m.t, lat: +(+m.lat).toFixed(6), lng: +(+m.lng).toFixed(6), acc: Math.round(m.acc || 0), sumber: m.src, nama_titik: m.nt || '', panggilan: m.pan, lengkap: m.leng, nip: m.nip, seri: m.model || '', dev: m.dev || '', catatan: String(m.cat || '').slice(0, 200), blok: String(m.blok || '').slice(0, 60), mock: m.mock ? 1 : 0 };
+  function payload(m, fw) {
+    var x = { v: 2, app: 'HZ Trip', id: m.id, t: m.t, lat: +(+m.lat).toFixed(6), lng: +(+m.lng).toFixed(6), acc: Math.round(m.acc || 0), sumber: m.src, nama_titik: m.nt || '', panggilan: m.pan, lengkap: m.leng, nip: m.nip, seri: m.model || '', dev: m.dev || '', catatan: String(m.cat || '').slice(0, 200), blok: String(m.blok || '').slice(0, 60), mock: m.mock ? 1 : 0 };
+    if (m.at) x.at = m.at;
+    if (fw) x.fw = fw;
+    return x;
   }
-  function kml(m) {
-    return enc(payload(m)).then(function (kode) {
+  function kml(m, fw) {
+    return enc(payload(m, fw)).then(function (kode) {
       var ed = [['app', 'HZ Trip'], ['jenis', 'titik'], ['fmt', '2'], ['sumber', m.src], ['id', m.id], ['t', m.t], ['nip', m.nip], ['nama_depan', m.pan], ['kode', kode]];
       return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>' + esc(m.nt || m.pan) + '</name><Placemark><name>' + esc(m.nt || m.pan) + '</name><description>' + esc(m.leng + ' · NIP ' + m.nip + ' · ' + dt(m.t)) + '</description><TimeStamp><when>' + new Date(m.t).toISOString() + '</when></TimeStamp><ExtendedData>' +
         ed.map(function (x) { return '<Data name="' + x[0] + '"><value>' + esc(x[1]) + '</value></Data>'; }).join('') + '</ExtendedData><Point><coordinates>' + (+m.lng).toFixed(6) + ',' + (+m.lat).toFixed(6) + ',0</coordinates></Point></Placemark></Document></kml>\n';
@@ -110,7 +118,7 @@
   function fname(m, nomor) { return (nomor ? aw(m.pan) + '-' + hari(m.t) + '-' + m.nt.split('.').pop() : String(m.nt || m.pan).replace(/[^A-Za-z0-9._-]/g, '-')) + '-' + m.nip + '.kml'; }
   function base(src, lat, lng, acc, t, mock) {
     var p = prof(), now = t || Date.now();
-    return { id: now + '-' + p.nip, t: now, lat: lat, lng: lng, acc: Math.round(acc || 0), own: true, src: src, pan: p.pan, leng: p.leng, nip: p.nip, model: DEV.seri, dev: DEV.dev, nt: '', cat: '', blok: '', mock: mock ? 1 : 0, flag: mock ? 'palsu' : '', status: 'belum' };
+    return { id: now + '-' + p.nip, t: now, lat: lat, lng: lng, acc: Math.round(acc || 0), own: true, src: src, pan: p.pan, leng: p.leng, nip: p.nip, model: DEV.seri, dev: DEV.dev, at: p.at || 0, nt: '', cat: '', blok: '', mock: mock ? 1 : 0, flag: mock ? 'palsu' : '', status: 'belum' };
   }
   // tanda blok yang dikirim memakai format lengkap (dipanggil titik-ui.js)
   function tandaKml(t, cb, nama) {
@@ -152,38 +160,65 @@
   function kirim(m, first) {
     kml(m).then(function (text) {
       var r = HA.saveFile(fname(m, m.nt && /^[A-Z]{2}\.\d\.\d+$/.test(m.nt)), HA.textB64(text), MIME);
-      var ok = function () { m.status = 'terkirim'; save(); draw(); if (first) { selId = m.id; card(m); } };
+      var ok = function () { m.status = 'terkirim'; save(); draw(); if (first) select(m.id, false); };
       if (r && r.then) r.then(ok, function () { m.status = 'belum'; save(); draw(); toast('Belum dikirim. Buka titiknya lalu ketuk Kirim ulang.'); }); else ok();
     });
   }
 
-  // ---------- catatan pengirim (di ponsel penerima) ----------
+  // ---------- catatan pengirim (di ponsel penerima, per ID ponsel) ----------
   function pgr() { if (!Array.isArray(S.settings.pgr)) S.settings.pgr = []; return S.settings.pgr; }
   function pg(key) { var a = pgr(), i; for (i = 0; i < a.length; i++) if (a[i].key === key) return a[i]; return null; }
   function addH(arr, v) { v = String(v == null ? '' : v); if (v && arr[arr.length - 1] !== v) arr.push(v); }
+  function preH(arr, v) { v = String(v == null ? '' : v); if (v && arr.indexOf(v) < 0) arr.unshift(v); }
   function lastOf(arr) { return arr.length ? arr[arr.length - 1] : ''; }
-  function record(m) { // dipanggil sekali saat titik diterima (bukan flag "ubah"); mengisi m.pkey dan m.warn
-    var key = m.dev ? 'd:' + m.dev : 'n:' + m.nip, r = pg(key), warn = [], a = pgr(), i, x;
-    if (!r) { r = { key: key, h: { p: [], l: [], n: [], s: [] } }; a.push(r); }
-    if (m.dev && r.h.n.length && lastOf(r.h.n) !== m.nip) warn.push('Perangkat ini sebelumnya memakai NIP ' + lastOf(r.h.n));
-    for (i = 0; i < a.length; i++) { x = a[i]; if (x !== r && x.h.n.indexOf(m.nip) >= 0) { warn.push('NIP ' + m.nip + ' sebelumnya dipakai ponsel lain (' + (lastOf(x.h.s) || '-') + ')'); break; } }
-    addH(r.h.p, m.pan); addH(r.h.l, m.leng); addH(r.h.n, m.nip); addH(r.h.s, m.model);
-    m.pkey = key; m.warn = warn;
+  function prevOf(arr) { return arr.length > 1 ? arr[arr.length - 2] : ''; }
+  function personKey(r) { return (lastOf(r.h.n) + '|' + lastOf(r.h.l)).toLowerCase(); }
+  // info: { pan, leng, nip, seri, dev, at, hp, hl, hn }; kembalikan { r: catatan, warn: [...] }
+  function rec(info) {
+    var key = info.dev ? 'd:' + info.dev : 'n:' + info.nip, r = pg(key), warn = [], a = pgr(), i, x;
+    if (!r) { r = { key: key, dev: info.dev || '', at: 0, h: { p: [], l: [], n: [], s: [] } }; a.push(r); }
+    var prevN = lastOf(r.h.n);
+    if (info.dev && prevN && prevN !== info.nip) warn.push('Perangkat ini sebelumnya memakai NIP ' + prevN);
+    // riwayat yang dibawa pengirim (nilai lama) digabung ke catatan sendiri
+    preH(r.h.p, info.hp); preH(r.h.l, info.hl); preH(r.h.n, info.hn);
+    addH(r.h.p, info.pan); addH(r.h.l, info.leng); addH(r.h.n, info.nip); addH(r.h.s, info.seri);
+    if (info.at) r.at = info.at;
+    var same = 0;
+    for (i = 0; i < a.length; i++) {
+      x = a[i]; if (x === r) { same++; continue; }
+      if (lastOf(x.h.n) === info.nip) {
+        if (lastOf(x.h.l).toLowerCase() !== String(info.leng).toLowerCase()) { if (!warn.some(function (w) { return w.indexOf('nama lain') > 0; })) warn.push('NIP ' + info.nip + ' sebelumnya dipakai nama lain (' + lastOf(x.h.l) + ')'); }
+        else same++;
+      }
+    }
+    if (same > 2) warn.push('NIP ' + info.nip + ' dipakai lebih dari 2 ponsel');
+    return { r: r, warn: warn };
   }
-  function dots(r, field) { // pengirim berbeda dengan nama sama: yang tercatat kemudian diberi titik di belakang
-    var a = pgr(), n = 0, i, me = lastOf(r.h[field]).toLowerCase(); if (!me) return '';
-    for (i = 0; i < a.length && a[i] !== r; i++) if (lastOf(a[i].h[field]).toLowerCase() === me) n++;
+  function phone2(m) { // true bila ponsel PEMBUAT titik adalah ponsel ke-2 orang yang sama
+    var r = m.ckey && pg(m.ckey); if (!r) return false;
+    var pk = personKey(r), a = pgr(), same = a.filter(function (x) { return personKey(x) === pk; });
+    if (same.length < 2) return false;
+    same.sort(function (p, q) { var ap = p.at || 9e15, aq = q.at || 9e15; return ap !== aq ? ap - aq : a.indexOf(p) - a.indexOf(q); });
+    return same.indexOf(r) === 1;
+  }
+  function personOf(x) { return (lastOf(x.h.n) + '|' + lastOf(x.h.l)).toLowerCase(); }
+  function dots(r, field) { // orang BERBEDA dengan nama sama: yang tercatat kemudian diberi titik di belakangnya
+    var a = pgr(), seen = {}, n = 0, i, me = lastOf(r.h[field]).toLowerCase(), mp = personOf(r); if (!me) return '';
+    for (i = 0; i < a.length && a[i] !== r; i++) {
+      var pk = personOf(a[i]);
+      if (pk !== mp && lastOf(a[i].h[field]).toLowerCase() === me && !seen[pk]) { seen[pk] = 1; n++; }
+    }
     return new Array(n + 1).join('.');
   }
-  function who(m) { // {nm, prev, seri}
-    var r = m.pkey ? pg(m.pkey) : null;
-    if (!r || m.own) return { nm: m.pan + (m.leng && m.leng !== m.pan ? ' · ' + m.leng : ''), prev: '', seri: m.model || '-' };
-    var n = r.h.p.length, prev = n > 1 ? r.h.p[n - 2] + ' · ' + (r.h.l[r.h.l.length - 2] || '') : '';
-    return { nm: lastOf(r.h.p) + dots(r, 'p') + ' · ' + lastOf(r.h.l), prev: prev, seri: (lastOf(r.h.s) || '-') + dots(r, 's') };
-  }
+  function peerView(r) { return { pg: lastOf(r.h.p) + dots(r, 'p'), pgP: prevOf(r.h.p), nl: lastOf(r.h.l), nlP: prevOf(r.h.l), nip: lastOf(r.h.n), nipP: prevOf(r.h.n), sp: (lastOf(r.h.s) || '-') + dots(r, 's'), spP: prevOf(r.h.s) }; }
+  function whoView(m) { var r = m.pkey && pg(m.pkey); if (r && !m.own) return peerView(r); return { pg: m.pan, pgP: '', nl: m.leng, nlP: '', nip: m.nip, nipP: '', sp: m.model || '-', spP: '' }; }
 
   // ---------- terima berkas ----------
   function isTitik(text) { return /name="jenis"/.test(text) && /<value>titik<\/value>/.test(text) && /name="nip"/.test(text); }
+  function fwInfo(x) {
+    if (!x || typeof x !== 'object') return null;
+    return { pan: String(x.pg || '').slice(0, 20), leng: String(x.nl || '').slice(0, 40), nip: String(x.ni || '').slice(0, 6), seri: String(x.sp || '').slice(0, 30), dev: String(x.dev || '').slice(0, 40), at: +x.at || 0, hp: String(x.hp || '').slice(0, 20), hl: String(x.hl || '').slice(0, 40), hn: String(x.hn || '').slice(0, 6) };
+  }
   function parse(text) {
     var out = [];
     try {
@@ -198,7 +233,7 @@
         var ce = pt.getElementsByTagName('coordinates')[0], c = ce ? ce.textContent.trim().split(',') : [], lng = +c[0], lat = +c[1];
         if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
         var ne = pm.getElementsByTagName('name')[0], nmTxt = ne ? ne.textContent.trim() : '';
-        var m = { id: String(d.id), t: +d.t || Date.now(), lat: lat, lng: lng, acc: Math.round(+d.akurasi_m || 0), own: false, src: d.sumber === 'kamera' || d.sumber === 'gps' ? d.sumber : 'peta', pan: String(d.nama_depan || '').slice(0, 20), leng: String((d.nama_depan || '') + (d.nama_belakang ? ' ' + d.nama_belakang : '')).slice(0, 40), nip: String(d.nip).slice(0, 6), model: String(d.seri_ponsel || '').slice(0, 30), dev: '', nt: String(d.kode ? nmTxt : '').slice(0, 20), cat: String(d.catatan || '').slice(0, 300), blok: String(d.blok || '').slice(0, 60), mock: 0, flag: '', tanpa: !d.kode, status: 'diterima' };
+        var m = { id: String(d.id), t: +d.t || Date.now(), lat: lat, lng: lng, acc: Math.round(+d.akurasi_m || 0), own: false, src: d.sumber === 'kamera' || d.sumber === 'gps' ? d.sumber : 'peta', pan: String(d.nama_depan || '').slice(0, 20), leng: String((d.nama_depan || '') + (d.nama_belakang ? ' ' + d.nama_belakang : '')).slice(0, 40), nip: String(d.nip).slice(0, 6), model: String(d.seri_ponsel || '').slice(0, 30), dev: '', at: 0, nt: String(d.kode ? nmTxt : '').slice(0, 20), cat: String(d.catatan || '').slice(0, 300), blok: String(d.blok || '').slice(0, 60), mock: 0, flag: '', tanpa: !d.kode, status: 'diterima' };
         if (!d.kode) return Promise.resolve(m);
         return dec(d.kode).then(function (p) {
           var fl = [];
@@ -211,6 +246,8 @@
             m.nt = String(p.nama_titik || '').slice(0, 20); m.pan = String(p.panggilan || m.pan).slice(0, 20); m.leng = String(p.lengkap || m.leng).slice(0, 40);
             m.nip = String(p.nip).slice(0, 6); m.model = String(p.seri || '').slice(0, 30); m.dev = String(p.dev || '').slice(0, 40);
             m.cat = String(p.catatan || '').slice(0, 300); m.blok = String(p.blok || '').slice(0, 60); m.mock = +p.mock === 1 ? 1 : 0;
+            m.at = +p.at || 0;
+            if (p.fw && typeof p.fw === 'object') { m.fwS = fwInfo(p.fw.s); m.fwR = fwInfo(p.fw.r); }
           }
           return m;
         }).catch(function () { m.flag = 'ubah'; return m; });
@@ -219,16 +256,32 @@
       return Promise.all(jobs);
     } catch (e) { return Promise.resolve(out); }
   }
+  // catat pengirim, sumber, dan pembuat titik yang baru diterima
+  function note(m) {
+    var cre = { pan: m.pan, leng: m.leng, nip: m.nip, seri: m.model, dev: m.dev, at: m.at };
+    if (m.flag === 'ubah') { m.warn = []; return; }
+    var snd = m.fwS && m.fwS.nip ? m.fwS : cre, rs = rec(snd);
+    m.pkey = rs.r.key; m.warn = rs.warn; m.snip = snd.nip;
+    if (m.fwR && m.fwR.nip) m.skey = rec(m.fwR).r.key;
+    if (m.fwS && m.fwS.nip) { if (cre.dev) m.ckey = rec(cre).r.key; } else m.ckey = rs.r.key;
+  }
+  function shownDay() { return S.mapDay || S.today || dayKey(Date.now()); }
+  function scopeFor(m) { if (scope === 'day' && dayKey(m.t) !== shownDay()) { scope = 'all'; } }
   function incoming(text) {
     parse(text).then(function (f) {
-      var a = list(), added = [];
+      var a = list(), added = [], dup = null;
       if (!f.length) { toast('Berkas ini bukan titik lokasi My Trip'); return; }
-      f.forEach(function (m) { if (!find(m.id)) { if (m.flag !== 'ubah') record(m); else { m.warn = []; } a.push(m); added.push(m); } });
+      f.forEach(function (m) { var e = find(m.id); if (e) { if (!dup) dup = e; } else { note(m); a.push(m); added.push(m); } });
       while (a.length > MAXN) a.shift();
-      if (!added.length) { toast('Titik sudah ada di daftar'); return; }
-      var m = added[0]; S.settings.lokOn = true; save();
-      toast(added.length + ' titik diterima · NIP ' + m.nip + (m.flag ? ' · bermasalah' : ''));
-      needMap(function () { selId = m.id; draw(); HA.map.setView([m.lat, m.lng], Math.max(HA.map.getZoom(), 18)); card(m); });
+      S.settings.lokOn = true; save();
+      if (!added.length) {
+        toast('Titik sudah ada di daftar');
+        if (dup) needMap(function () { scopeFor(dup); select(dup.id, true); });
+        return;
+      }
+      var m = added[0], bad = added.some(function (x) { return x.flag; });
+      toast(added.length + ' titik diterima · NIP ' + (m.snip || m.nip) + (bad ? ' · ada data yang tidak cocok (pin bercincin putih)' : ''));
+      needMap(function () { setTimeout(function () { scopeFor(m); select(m.id, true); }, 500); });
     }).catch(function () { toast('Gagal membaca berkas'); });
   }
   function pick() {
@@ -241,85 +294,200 @@
     HA.mapKeep = true; HA.go('lintasan'); var n = 0, iv = setInterval(function () { if (HA.map || ++n > 40) { clearInterval(iv); if (HA.map) cb(); } }, 200);
   }
 
-  // ---------- pin di peta ----------
-  function color(m) { return m.own && !m.flag ? YEL : (m.flag ? RED : (isReal(m) ? RED : BLU)); }
+  // ---------- pin di peta (sama dengan My Trip) ----------
+  function color(m) { return m.flag ? RED : (m.own ? YEL : (isReal(m) ? RED : BLU)); }
   function pinIcon(m, sel) {
     var col = color(m), hollow = m.own && m.status === 'belum', sc = sel ? 1.35 : 1;
-    var svg = '<svg width="24" height="31" viewBox="0 0 34 44" style="transform:scale(' + sc + ');transform-origin:50% 100%"><path d="M17 42C17 42 3 27 3 16a14 14 0 1 1 28 0C31 27 17 42 17 42z" fill="' + (hollow ? 'rgba(0,0,0,.35)' : col) + '" stroke="' + (hollow ? col : '#fff') + '" stroke-width="3.5"/><circle cx="17" cy="16" r="5" fill="' + (hollow ? col : '#000') + '"/>' + (m.flag ? '<circle cx="17" cy="16" r="10.5" fill="none" stroke="#fff" stroke-width="4"/>' : '') + '</svg>';
-    return L.divIcon({ className: 'lkPin', iconSize: [96, 50], iconAnchor: [48, 31], html: '<div class="lkPw">' + svg + '<div class="lkLb">' + esc(lab(m)) + '</div></div>' });
+    var ring = m.flag ? '<circle cx="17" cy="16" r="10.5" fill="none" stroke="#fff" stroke-width="3"/>' : '';
+    var svg = '<svg width="24" height="31" viewBox="0 0 34 44" style="transform:scale(' + sc + ');transform-origin:50% 100%"><path d="M17 42C17 42 3 27 3 16a14 14 0 1 1 28 0C31 27 17 42 17 42z" fill="' + (hollow ? 'rgba(0,0,0,.35)' : col) + '" stroke="' + (hollow ? col : '#fff') + '" stroke-width="3.5"/>' + ring + '<circle cx="17" cy="16" r="5" fill="' + (hollow ? col : '#000') + '"/></svg>';
+    return L.divIcon({ className: 'lkPin', iconSize: [96, 52], iconAnchor: [48, 30], html: '<div class="lkPw">' + svg + '<div class="lkLb">' + esc(labd(m)) + '</div></div>' });
+  }
+  function visible() { // titik yang lolos filter, terbaru di atas
+    var t = shownDay();
+    return list().filter(function (m) { return scope === 'all' || dayKey(m.t) === t; }).sort(function (a, b) { return b.t - a.t; });
   }
   function draw() {
     var m = HA.map; if (!m) return;
     if (HA.lokLayer) { try { m.removeLayer(HA.lokLayer); } catch (e) {} HA.lokLayer = null; }
     if (S.settings.lokOn === false || !list().length) return;
-    var g = L.layerGroup(), t = dayKey(Date.now());
-    list().forEach(function (x) {
+    var g = L.layerGroup();
+    visible().slice().reverse().forEach(function (x) {
       var sel = x.id === selId;
-      if (scope === 'day' && dayKey(x.t) !== t && !sel) return;
-      var mk = L.marker([x.lat, x.lng], { icon: pinIcon(x, sel), keyboard: false, zIndexOffset: sel ? 900 : (x.own ? 400 : 300) }).addTo(g);
-      mk.on('click', function (e) { L.DomEvent.stopPropagation(e); selId = x.id; draw(); card(x); });
+      var mk = L.marker([x.lat, x.lng], { icon: pinIcon(x, sel), keyboard: false, zIndexOffset: sel ? 800 : (x.own ? 300 : 200) }).addTo(g);
+      mk.on('click', function (e) { L.DomEvent.stopPropagation(e); select(x.id, false); });
       if (sel && x.acc > 0) L.circle([x.lat, x.lng], { radius: x.acc, color: color(x), weight: 2, fillOpacity: 0.12, interactive: false }).addTo(g);
     });
     g.addTo(m); HA.lokLayer = g;
   }
-  setInterval(function () { var m = HA.map; if (m && !m._lokHook) { m._lokHook = 1; draw(); } }, 1500);
+  var lastDay = null;
+  setInterval(function () {
+    var m = HA.map; if (!m) return;
+    if (!m._lokHook) { m._lokHook = 1; draw(); m.on('click', function () { if (selId) deselect(); }); }
+    if (S.mapDay !== lastDay) { lastDay = S.mapDay; draw(); ui(); }
+  }, 1500);
 
-  // ---------- kartu titik ----------
+  // ---------- kartu titik dan panel mini (melayang di atas peta, tanpa tombol X) ----------
   var FLAGTXT = { ubah: 'Data diubah (kode tidak cocok)', lokasi: 'Lokasi di berkas diubah. Yang dipakai lokasi asli dari kode.', palsu: 'Lokasi palsu terdeteksi di ponsel pengirim' };
-  function sumberTxt(m) { return m.own ? (m.src === 'peta' ? 'tanda saya' : 'lokasi saya') : (isReal(m) ? 'diterima · lokasi asli' : 'diterima · titik tanda'); }
-  function card(m) {
-    var w = who(m), accTxt = m.src === 'peta' ? 'Ditandai di peta' : (m.acc > 0 ? 'Akurasi ±' + m.acc + ' m' : '');
-    openSheet('<div class="grab"></div><div class="bth"><div class="st" style="font-size:' + (w.nm.length > 24 ? '15' : '18') + 'px">' + esc(w.nm) + '</div><button class="ib" id="lkX" aria-label="Tutup"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-      (w.prev ? '<div class="muted" style="font-size:12px;opacity:.75">' + esc(w.prev) + '</div>' : '') +
-      '<div class="muted" style="margin:6px 0">' + (m.nt ? '<b>' + esc(m.nt) + '</b> · ' : '') + 'NIP ' + esc(m.nip) + ' · ' + esc(w.seri) + '</div>' +
-      '<div class="muted">' + (accTxt ? accTxt + ' · ' : '') + dt(m.t) + '</div>' +
-      (m.flag ? '<div class="warn" style="margin-top:6px">' + esc(FLAGTXT[m.flag]) + '</div>' : '') +
-      (m.warn || []).map(function (x) { return '<div class="warn" style="margin-top:6px;color:' + YEL + '">' + esc(x) + '</div>'; }).join('') +
-      (m.blok ? '<div class="muted" style="margin-top:4px">Blok ' + esc(m.blok) + '</div>' : '') +
-      (m.cat ? '<div class="card" style="margin-top:8px;font-weight:700;border:1px solid ' + YEL + '">' + esc(m.cat) + '</div>' : '') +
-      '<div class="muted" style="margin-top:6px;font-size:12px">' + sumberTxt(m) + (m.own ? ' · ' + (m.status === 'terkirim' ? 'terkirim' : 'belum dikirim') : '') + (m.tanpa ? ' · tanpa kode' : '') + '</div>' +
-      '<div class="row" style="margin-top:12px;gap:8px">' + (m.own ? '<button class="btn" id="lkK" style="flex:1;height:48px">' + (m.status === 'terkirim' ? 'Kirim lagi' : 'Kirim ulang') + '</button>' : '') +
-      '<button class="btn" id="lkG" style="flex:1;height:48px">Google Maps</button></div>' +
-      '<div class="row" style="margin-top:8px;gap:8px"><button class="btn danger" id="lkD" style="flex:1;height:48px">Hapus</button><button class="btn pri" id="lkT" style="flex:1;height:48px">Tutup</button></div>');
-    $('lkX').onclick = $('lkT').onclick = function () { selId = null; draw(); closeSheet(); };
-    if ($('lkK')) $('lkK').onclick = function () { closeSheet(); kirim(m, false); };
-    $('lkG').onclick = function () { try { window.open('https://www.google.com/maps/search/?api=1&query=' + m.lat + ',' + m.lng, '_system'); } catch (e) {} };
-    $('lkD').onclick = function () {
-      HA.askConfirm('Hapus titik ini?', lab(m) + ' · NIP ' + m.nip + ' · ' + dt(m.t), 'Hapus', function () { S.settings.kiriman = list().filter(function (x) { return x !== m; }); selId = null; save(); draw(); closeSheet(); toast('Titik dihapus'); });
-    };
+  var ICO = {
+    copy: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    nav: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.4-6-10a6 6 0 0 1 12 0c0 4.6-6 10-6 10z"/><path d="M10 11h4m-2-2l2 2-2 2"/></svg>',
+    send: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-5 4-8 10-8h4"/><path d="M14 4l4 4-4 4"/></svg>'
+  };
+  var cardEl = null, miniEl = null;
+  function ensureUi() {
+    var m = HA.map; if (!m) return false;
+    var host = m.getContainer();
+    if (!cardEl || cardEl.parentNode !== host) {
+      cardEl = document.createElement('div'); cardEl.id = 'lkCard'; host.appendChild(cardEl);
+      miniEl = document.createElement('div'); miniEl.id = 'lkMini'; host.appendChild(miniEl);
+      [cardEl, miniEl].forEach(function (e) { L.DomEvent.disableClickPropagation(e); L.DomEvent.disableScrollPropagation(e); });
+      cardEl.addEventListener('click', onCardClick);
+      miniEl.addEventListener('click', onMiniClick);
+    }
+    return true;
+  }
+  function accCls(a) { return a <= 15 ? 'ag' : (a <= 50 ? 'ay' : 'ar'); }
+  function o2(v) { return v ? ' <i class="o">/' + esc(v) + '</i>' : ''; }
+  function idBlock(k, v, small) {
+    return '<div class="lkIdb' + (small ? ' sm' : '') + '"><span class="k">' + k + '</span><div class="idt"><div class="mq"><span><b>' + esc(v.pg) + '</b>' + o2(v.pgP) + ' · ' + esc(v.nl) + o2(v.nlP) + '</span></div>' +
+      '<div class="mq"><span>NIP <b>' + esc(v.nip) + '</b>' + o2(v.nipP) + '</span></div>' + (small ? '' : '<div class="mq sp"><span>' + esc(v.sp) + o2(v.spP) + '</span></div>') + '</div></div>';
+  }
+  function runMq() { // hanya teks yang tidak muat yang berjalan
+    if (!cardEl) return;
+    [].forEach.call(cardEl.querySelectorAll('.mq'), function (e) {
+      var sp = e.firstChild, over = sp.scrollWidth - e.clientWidth;
+      if (over > 2) { sp.classList.add('run'); sp.style.setProperty('--d', '-' + (over + 8) + 'px'); sp.style.animationDuration = (2 + over / 28) + 's'; }
+    });
+  }
+  function statusFull(m) {
+    var s = m.own ? (m.status === 'terkirim' ? 'terkirim' : (m.status === 'belum' ? 'belum dikirim' : 'tersimpan di ponsel')) : 'diterima dari NIP ' + (m.snip || m.nip);
+    return s + (m.fwd ? ' · sudah diteruskan' : '');
+  }
+  function ll6(m) { return (+m.lat).toFixed(6) + ', ' + (+m.lng).toFixed(6); }
+  function renderCard() {
+    if (!ensureUi()) return;
+    var m = selId && find(selId);
+    if (!m || S.view !== 'lintasan') { cardEl.classList.remove('on'); return; }
+    var h = '<div class="mch"><b>' + esc(labd(m)) + '</b><span class="tag ' + (m.src === 'peta' ? 'p' : 'k') + '">' + (m.src === 'kamera' ? 'foto kamera' : (m.src === 'gps' ? 'lokasi GPS' : 'tanda peta')) + '</span></div>';
+    if (m.cat) h += '<div class="mcnote">' + esc(m.cat) + '</div>';
+    if (!m.own) {
+      h += idBlock('PENGIRIM', whoView(m), false);
+      var se = m.skey && pg(m.skey); if (se) h += idBlock('SUMBER', peerView(se), true);
+    }
+    h += '<div class="mc2">' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + dt(m.t) + '</div>';
+    if (m.blok) h += '<div class="mc2">Blok ' + esc(m.blok) + '</div>';
+    h += '<div class="mc2">' + esc(statusFull(m)) + '</div>';
+    if (m.flag) h += '<div class="mcwarn r">' + esc(FLAGTXT[m.flag] || 'Data tidak cocok') + '</div>';
+    if (m.mock && !m.flag) h += '<div class="mcwarn r">' + esc(FLAGTXT.palsu) + '</div>';
+    (m.warn || []).forEach(function (x) { h += '<div class="mcwarn">' + esc(x) + '</div>'; });
+    if (!m.own && m.tanpa) h += '<small class="prv">tanpa kode</small>';
+    h += '<div class="mc2 xy"><span>' + ll6(m) + '</span><button class="cp" data-a="copy" aria-label="Salin koordinat">' + ICO.copy + '</button></div>';
+    h += '<div class="rw"><button class="btn nav" data-a="nav">' + ICO.nav + '<span>NAVIGASI</span></button><button class="btn mp" data-a="maps" aria-label="Lihat di Google Maps">Maps</button></div>';
+    h += '<div class="rw2"><button class="btn dl" data-a="del">Hapus</button><button class="btn sd" data-a="send" aria-label="' + (m.own ? (m.status !== 'terkirim' ? 'Kirim ulang' : 'Kirim lagi') : 'Teruskan titik') + '">' + ICO.send + '</button></div>';
+    cardEl.innerHTML = h; cardEl.classList.add('on'); runMq();
+  }
+  function renderMini() {
+    if (!ensureUi()) return;
+    var m = selId && find(selId), v = visible(), i = m ? v.indexOf(m) : -1;
+    if (!m || S.view !== 'lintasan') { miniEl.classList.remove('on'); return; }
+    miniEl.innerHTML = '<button class="btn" data-a="new" aria-label="Lebih baru"' + (i <= 0 ? ' disabled' : '') + '>▲</button><button class="btn" data-a="old" aria-label="Lebih lama"' + (i < 0 || i >= v.length - 1 ? ' disabled' : '') + '>▼</button>' +
+      '<div class="tx">' + esc(labd(m)) + ' ' + dt(m.t).slice(0, 8) + '<br><small>' + (i + 1) + ' dari ' + v.length + '</small></div><button class="btn" data-a="list" aria-label="Daftar titik">☰</button>';
+    miniEl.classList.add('on');
+  }
+  function ui() { renderCard(); renderMini(); var mm = $('mapMsg'); if (mm) mm.style.visibility = cardEl && cardEl.classList.contains('on') ? 'hidden' : ''; }
+  function select(id, move) {
+    var m = find(id); if (!m) return;
+    if (HA.map && !HA.map._lokHook) { HA.map._lokHook = 1; HA.map.on('click', function () { if (selId) deselect(); }); }
+    selId = id; draw(); ui();
+    if (move && HA.map) HA.map.setView([m.lat, m.lng], Math.max(HA.map.getZoom(), 18));
+  }
+  function deselect() { selId = null; draw(); ui(); }
+  HA.lokBack = function () { if (selId && cardEl && cardEl.classList.contains('on') && S.view === 'lintasan') { deselect(); return true; } return false; };
+  function openIntent(url, fb) {
+    try { window.location.href = url; } catch (e) {}
+    if (fb) setTimeout(function () { if (!document.hidden) { try { window.open(fb, '_system'); } catch (e) {} } }, 1500);
+  }
+  function onMiniClick(e) {
+    var b = e.target.closest && e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    var a = b.getAttribute('data-a'), m = selId && find(selId), v = visible(), i = m ? v.indexOf(m) : -1;
+    if (a === 'list') { open(); return; }
+    var n = a === 'new' ? v[i - 1] : v[i + 1]; if (n) select(n.id, true);
+  }
+  function onCardClick(e) {
+    var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a'), m = selId && find(selId); if (!m) return;
+    var nm = lab(m), la = (+m.lat).toFixed(6), lo = (+m.lng).toFixed(6);
+    if (a === 'copy') { var t = la + ', ' + lo; try { navigator.clipboard.writeText(t).then(function () { toast('Koordinat disalin: ' + t); }, function () { toast(t); }); } catch (x) { toast(t); } }
+    else if (a === 'nav') openIntent('google.navigation:q=' + la + ',' + lo + '&mode=d', 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + lo + '&travelmode=driving');
+    else if (a === 'maps') openIntent('geo:' + la + ',' + lo + '?q=' + la + ',' + lo + '(' + encodeURIComponent(nm) + ')', 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + lo);
+    else if (a === 'del') {
+      HA.askConfirm('Hapus titik ini?', nm + ' · NIP ' + m.nip + ' · ' + dt(m.t) + '\n\nPenghapusan dicatat.', 'Hapus', function () {
+        var lg = S.settings.lokDel || (S.settings.lokDel = []); lg.push({ id: m.id, t: Date.now(), nip: m.nip, nt: m.nt || m.pan }); while (lg.length > 200) lg.shift();
+        S.settings.kiriman = list().filter(function (x) { return x !== m; }); selId = null; save(); draw(); ui(); toast('Titik dihapus');
+      });
+    }
+    else if (a === 'send') { if (m.own) kirim(m, false); else teruskan(m); }
+  }
+  // meneruskan titik orang lain: pembuat tetap, fw.s = saya, fw.r = yang mengirim titik ini kepada saya
+  function teruskan(m) {
+    if (m.flag === 'ubah' || m.tanpa) { toast('Titik ini tidak bisa diteruskan (data tidak cocok)'); return; }
+    needProf(function () {
+      getDev().then(function () {
+        var p = prof(), pe = m.pkey && pg(m.pkey), r;
+        if (pe) r = { pg: lastOf(pe.h.p), nl: lastOf(pe.h.l), ni: lastOf(pe.h.n), sp: lastOf(pe.h.s), dev: pe.dev || '', at: pe.at || 0, hp: prevOf(pe.h.p), hl: prevOf(pe.h.l), hn: prevOf(pe.h.n) };
+        else r = { pg: m.pan, nl: m.leng, ni: m.nip, sp: m.model || '', dev: m.dev || '', at: m.at || 0, hp: '', hl: '', hn: '' };
+        var fw = { s: { pg: p.pan, nl: p.leng, ni: p.nip, sp: DEV.seri, dev: DEV.dev, at: p.at || 0 }, r: r };
+        kml(m, fw).then(function (text) {
+          var res = HA.saveFile(fname(m, !!(m.nt && /^[A-Z]{2}\.\d\.\d+$/.test(m.nt))), HA.textB64(text), MIME);
+          var ok = function () { m.fwd = true; save(); ui(); };
+          if (res && res.then) res.then(ok, function () { toast('Belum diteruskan. Ketuk lagi untuk mengulang.'); }); else ok();
+        });
+      });
+    });
   }
 
   // ---------- daftar Lokasi ----------
+  var qry = '';
+  function normQ(t) { return String(t || '').toLowerCase().replace(/²/g, ''); }
+  function hit(m, q) {
+    if (!q) return true;
+    var hay = normQ([m.nt, m.pan, m.leng, m.nip, m.cat, m.blok, (+m.lat).toFixed(6) + ' ' + (+m.lng).toFixed(6)].join(' '));
+    return q.split(/\s+/).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
   function rows() {
-    var t = dayKey(Date.now()), v = list().filter(function (m) { return scope === 'all' || dayKey(m.t) === t; }).sort(function (a, b) { return b.t - a.t; });
-    if (!v.length) return '<div class="muted" style="padding:10px 2px">Tidak ada titik' + (scope === 'day' ? ' hari ini. Ketuk Semua untuk melihat seluruhnya.' : '.') + '</div>';
+    var q = normQ(qry).trim(), v = visible().filter(function (m) { return hit(m, q); });
+    if (!v.length) return '<div class="muted" style="padding:10px 2px">Tidak ada titik' + (scope === 'day' && !q ? ' pada tanggal ini. Ketuk Semua untuk melihat seluruhnya.' : '.') + '</div>';
     return v.map(function (m) {
-      var w = who(m);
-      return '<button class="srow" data-id="' + esc(m.id) + '" style="width:100%"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:' + color(m) + ';margin-right:10px;flex:none"></span><div class="si"><b>' + esc(lab(m)) + ' <span class="muted" style="font-weight:400">' + dt(m.t) + '</span></b><small>' + esc(w.nm.split(' · ')[0]) + ' · ' + esc(m.nip) + (m.own ? ' · milik saya' : '') + (m.flag ? ' · bermasalah' : '') + '</small></div></button>';
+      var dc = m.flag ? 'f' : (m.own ? 'y' : (isReal(m) ? 'r' : 'b')), w = whoView(m);
+      return '<button class="srow" data-id="' + esc(m.id) + '" style="width:100%"><span class="lkDot ' + dc + '"></span><div class="si"><b>' + esc(labd(m)) + ' <span class="muted" style="font-weight:400;float:right">' + dt(m.t) + '</span></b><small>' + esc(w.pg) + ' · ' + esc(m.nip) + ' · ' + (m.src === 'peta' ? 'peta' : '±' + m.acc + ' m') + (m.own ? ' · milik saya' : '') + '</small></div></button>';
     }).join('');
   }
   function open() {
     var p = prof();
+    if (cardEl) { cardEl.classList.remove('on'); } if (miniEl) { miniEl.classList.remove('on'); } var mm0 = $('mapMsg'); if (mm0) mm0.style.visibility = '';
     openSheet('<div class="grab"></div><div class="bth"><div class="st">LOKASI</div><button class="ib" id="lkX" aria-label="Tutup"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
       '<div class="muted" style="margin:6px 0">' + (p ? esc(p.pan + ' · ' + p.leng + ' · NIP ' + p.nip) : 'Profil belum diisi') + '</div>' +
       '<button class="btn pri" id="lkMe" style="width:100%;height:50px">Kirim lokasi saya</button>' +
       '<div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="lkOpen" style="flex:1;height:46px">Buka berkas</button><button class="btn" id="lkPf" style="flex:1;height:46px">Profil</button><button class="btn' + (S.settings.lokOn === false ? '' : ' on') + '" id="lkOn" style="flex:1;height:46px">Pin ' + (S.settings.lokOn === false ? 'mati' : 'nyala') + '</button></div>' +
-      '<div class="seg" id="lkSc" style="margin-top:10px"><button data-s="day">Hari ini</button><button data-s="all">Semua</button></div>' +
-      '<div id="lkRows" style="margin-top:6px;max-height:42vh;overflow:auto">' + rows() + '</div>');
-    $('lkX').onclick = closeSheet;
-    $('lkMe').onclick = function () { closeSheet(); kirimSaya(); };
-    $('lkOpen').onclick = pick;
-    $('lkPf').onclick = function () { profSheet(open); };
+      '<div class="seg" id="lkSc" style="margin-top:10px"><button data-s="day">Hari</button><button data-s="all">Semua</button></div>' +
+      '<input id="lkQ" type="search" placeholder="Cari nama, NIP, blok, catatan, koordinat" autocomplete="off" value="' + esc(qry) + '" style="width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 12px;font-size:max(11px,calc(16px * var(--fs,1)))">' +
+      '<div id="lkRows" style="margin-top:6px;max-height:38vh;overflow:auto">' + rows() + '</div>');
+    $('lkX').onclick = function () { closeSheet(); ui(); };
+    HA.onSheetClose = function () { ui(); };
+    $('lkMe').onclick = function () { HA.onSheetClose = null; closeSheet(); kirimSaya(); };
+    $('lkOpen').onclick = function () { HA.onSheetClose = null; pick(); };
+    $('lkPf').onclick = function () { HA.onSheetClose = null; profSheet(open); };
     $('lkOn').onclick = function () { S.settings.lokOn = S.settings.lokOn === false; save(); draw(); open(); };
     function sc() { [].forEach.call($('lkSc').children, function (b) { b.classList.toggle('on', b.getAttribute('data-s') === scope); }); }
     sc();
     $('lkSc').onclick = function (e) { var b = e.target.closest && e.target.closest('button'); if (!b) return; scope = b.getAttribute('data-s'); sc(); $('lkRows').innerHTML = rows(); draw(); };
+    $('lkQ').oninput = function () { qry = this.value; $('lkRows').innerHTML = rows(); };
     $('lkRows').onclick = function (e) {
       var b = e.target.closest && e.target.closest('[data-id]'); if (!b) return; var m = find(b.getAttribute('data-id')); if (!m) return;
-      closeSheet(); needMap(function () { selId = m.id; draw(); HA.map.setView([m.lat, m.lng], Math.max(HA.map.getZoom(), 18)); card(m); });
+      HA.onSheetClose = null; closeSheet(); needMap(function () { scopeFor(m); select(m.id, true); });
     };
   }
 
   getDev();
-  HA.lok = { open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, _dec: dec, _enc: enc };
+  HA.lok = { open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, select: select, _dec: dec, _enc: enc };
 })();

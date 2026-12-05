@@ -42,6 +42,7 @@
   HA.exportOv = exportOv;
   HA.importHz = importHz;
   HA.cleanOv = cleanOv;
+  HA.editLayerOv = editLayerOv;
   HA.openOvSheet = openOvSheet;
   HA.showMap = showMap;
   HA.openMap = openMap;
@@ -76,9 +77,10 @@
     HA.lpList(box, 'pdf', {
       items: l.map(function (o, i) {
         var af0 = o.cal ? HzOverlay.affOf(o) : null, inf = af0 ? HzOverlay.infoAff(af0, o.cal[0].lat) : null;
-        return { id: i, title: o.name, sub: o.W + '×' + o.H + ' px · ' + mb(o.bytes || 0) + ' · ' + (inf ? 'terpasang, ± ' + inf.mpp.toFixed(2).replace('.', ',') + ' m/piksel' : 'belum dikalibrasi') };
+        return { id: i, title: o.name, sub: o.W + '×' + o.H + ' px · ' + mb(o.bytes || 0) + ' · ' + (inf ? 'terpasang, ± ' + inf.mpp.toFixed(2).replace('.', ',') + ' m/piksel' : 'belum dikalibrasi') + (o.pdf ? ' · layer bisa diedit' : '') };
       }),
       empty: 'Belum ada peta PDF.',
+      onEdit: function (id) { editLayerOv(+id); }, editLabel: 'Edit layer',
       actions: function (id) {
         var o = ovList()[+id], a = [{ label: o && o.cal ? 'Kalibrasi ulang' : 'Kalibrasi', fn: function (i) { calibrateOv(+i); } }];
         if (o && o.cal) a.push({ label: 'Setel posisi', fn: function (i) { tuneOv(+i); } });
@@ -140,7 +142,7 @@
     }
     n.on = o.on; return true;
   }
-  function importOv(file) {
+  function importOv(file, repPre) {
     var nm = file.name.replace(/\.pdf$/i, '');
     var inp = 'width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0 12px;font-size:max(11px,calc(16px * var(--fs,1)))';
     openSheet('<div class="grab"></div><div class="st">MEMBACA PDF…</div><div class="muted">' + esc(file.name) + ' (' + mb(file.size) + ')</div>');
@@ -162,6 +164,7 @@
         lay +
         '<div class="muted" style="margin-top:8px">Makin tajam, makin lama diproses dan makin besar di ponsel. 9000 px sudah cukup tajam untuk zoom dekat; di atas itu tidak banyak berpengaruh. Setelah dikalibrasi, ukuran m/piksel tampil di daftar peta.</div>' +
         '<div class="row" style="margin-top:14px;gap:8px"><button class="btn" id="ovNo" style="flex:1">Batal</button><button class="btn pri" id="ovGo" style="flex:1">Proses</button></div>');
+      if (repPre != null && $('ovRep')) $('ovRep').value = String(repPre);
       var tm = null;
       function prev() { clearTimeout(tm); tm = setTimeout(function () { var c = $('ovPrev'); if (c) h.preview(c, +$('ovPage').value || 1, hidden, 700).catch(function () {}); }, 150); }
       prev();
@@ -189,6 +192,7 @@
           if (repO && carried) {
             var ix = ovList().indexOf(repO);
             if (ix >= 0) ovList()[ix] = meta; else ovList().push(meta);
+            blocksList().forEach(function (b) { if (b.ovId === repO.id) b.ovId = meta.id; });
             HzOverlay.delOverlay(repO.id);
           } else { if (repO) toast('Ukuran halaman berbeda: kalibrasi tidak bisa dipindahkan'); ovList().push(meta); }
           saveSettings(); renderOv(); syncAllOverlays();
@@ -248,6 +252,58 @@
         if (ex && ex.blocks) ex.blocks.forEach(function (b, k) { if (b && b.pts && b.pts.length > 2) { b.id = Date.now() + k; b.ovId = m.id; blocksList().push(b); } });
         saveSettings(); ok++; drawBlocks(); }, function (e) { bad.push(f.name + ' (' + (e && e.message || e) + ')'); }).then(nx);
     })();
+  }
+  // ---------- Edit layer: PDF asli disimpan di ponsel, pilih layer lalu Terapkan (gambar dirender ulang, kalibrasi dan editan dipindahkan) ----------
+  function editLayerOv(i) {
+    var o = ovList()[i]; if (!o) return;
+    HzOverlay.getPdf(o.id).then(function (blob) {
+      if (!blob) return noPdfOv(i);
+      return HzOverlay.openPdf(blob).then(function (h) {
+        if (!h.layers.length) {
+          h.close();
+          openSheet('<div class="grab"></div><div class="st">EDIT LAYER</div><div class="muted" style="margin:8px 0">PDF ini tidak punya layer yang bisa dipilih. Bagian yang tidak diinginkan bisa dibuang lewat Bersihkan.</div><button class="btn" id="elX" style="width:100%">Tutup</button>');
+          $('elX').onclick = closeSheet; return;
+        }
+        var hidden = o.hid ? Object.assign({}, o.hid) : {}, pg = o.pg || 1, orig;
+        if (!o.hid) h.layers.forEach(function (l) { if (!l.on) hidden[l.id] = true; });
+        orig = JSON.stringify(hidden);
+        var html = '<div class="lylist" id="elLy">' + h.layers.map(function (l) { return '<label><input type="checkbox" data-ly="' + esc(l.id) + '"' + (hidden[l.id] ? '' : ' checked') + '> ' + esc(l.name) + '</label>'; }).join('') + '</div>' +
+          '<div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="elNo" style="flex:1;height:3rem">Batal</button><button class="btn pri" id="elGo" style="flex:1;height:3rem">Terapkan</button></div>';
+        return h.viewer(pg, hidden, 'EDIT LAYER', { html: html, ready: function (el, api) {
+          function cancel() { api.close(); h.close(); }
+          el.querySelector('#pzOk').onclick = cancel; el.querySelector('#elNo').onclick = cancel;
+          el.querySelector('#elLy').onchange = function (e) { var id = e.target.getAttribute('data-ly'); if (id === null) return; if (e.target.checked) delete hidden[id]; else hidden[id] = true; api.rerender(); };
+          el.querySelector('#elGo').onclick = function () {
+            if (JSON.stringify(hidden) === orig) { cancel(); toast('Tidak ada perubahan layer'); return; }
+            api.close();
+            openSheet('<div class="grab"></div><div class="st">MEMPROSES LAYER…</div><div class="muted" id="ovMsg">Jangan tutup aplikasi sampai selesai.</div><div class="ovbar"><div id="ovBar"></div></div>');
+            h.run({ name: o.name, page: pg, longSide: Math.max(o.W, o.H), hidden: hidden }, function (f) { var b = $('ovBar'); if (b) b.style.width = Math.round(f * 100) + '%'; }).then(function (meta) {
+              h.close();
+              var carried = carryOver(o, meta);
+              blocksList().forEach(function (b) { if (b.ovId === o.id) b.ovId = meta.id; });
+              var ix = ovList().indexOf(o); if (ix >= 0) ovList()[ix] = meta; else ovList().push(meta);
+              HzOverlay.delOverlay(o.id);
+              saveSettings(); renderOv(); syncAllOverlays(); closeSheet(); drawBlocks();
+              toast(carried ? 'Layer diperbarui. Kalibrasi dan editan tetap' : 'Layer diperbarui, tetapi kalibrasi perlu diulang');
+            }).catch(function (er) {
+              h.close();
+              openSheet('<div class="grab"></div><div class="st">GAGAL</div><div class="muted">' + esc(er && er.message || er) + '</div><button class="btn" id="ovNo2" style="margin-top:12px;width:100%">Tutup</button>');
+              $('ovNo2').onclick = closeSheet;
+            });
+          };
+        } });
+      });
+    }).catch(function (e) { toast('Gagal membuka PDF: ' + (e && e.message || e)); });
+  }
+  function noPdfOv(i) {
+    openSheet('<div class="grab"></div><div class="st">EDIT LAYER</div><div class="muted" style="margin:8px 0">Peta ini diimpor sebelum PDF aslinya ikut disimpan, jadi layer belum bisa diedit. Impor ulang PDF-nya satu kali: kalibrasi, setelan, dan editan dipindahkan otomatis. Setelah itu layer bisa diedit di sini kapan saja.</div>' +
+      '<div class="row" style="gap:8px"><button class="btn" id="elX" style="flex:1;height:3rem">Tutup</button><button class="btn pri" id="elP" style="flex:1;height:3rem">Pilih PDF</button></div>');
+    $('elX').onclick = closeSheet;
+    $('elP').onclick = function () {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
+      inp.onchange = function () { if (inp.files && inp.files[0]) importOv(inp.files[0], i); };
+      inp.click();
+    };
   }
   function cleanOv(i, next) {
     var o = ovList()[i]; if (!o) return;
