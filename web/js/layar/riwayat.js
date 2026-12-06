@@ -238,6 +238,19 @@
     if (!any) h += '<div class="rwEmpty">Belum ada trip ' + k + '.</div>';
     $('monthView').innerHTML = h;
   }
+
+  // peta {tanggal: 1} untuk hari yang punya trip (Kerja atau Pribadi) pada satu bulan; dipakai kalender Lintasan
+  HA.rwMonth = function (y, m) {
+    rwGlobalSig();
+    var pre = y + '-' + (m < 9 ? '0' : '') + (m + 1) + '-';
+    return Plug.listDays().then(function (r) {
+      var ds = (r.days || []).filter(function (d) { return d.indexOf(pre) === 0; }), tk = T.ymd(Date.now());
+      if (tk.indexOf(pre) === 0 && ds.indexOf(tk) < 0) ds.push(tk);
+      return Promise.all(ds.map(function (d) { return dayAgg(d).then(function (a) { return { d: d, n: (a.Kerja ? a.Kerja.n : 0) + (a.Pribadi ? a.Pribadi.n : 0) }; }); })).then(function (rows) {
+        var out = {}; rows.forEach(function (o) { if (o.n > 0) out[o.d] = 1; }); rwSave(); return out;
+      });
+    });
+  };
   var rwBusy = 0;
   function loadMonth() {
     var tok = ++rwBusy;

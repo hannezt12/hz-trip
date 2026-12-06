@@ -295,6 +295,8 @@
   }
 
   // ---------- pin di peta (sama dengan My Trip) ----------
+  function dayTypes(key) { var t = { y: 0, b: 0, r: 0 }; list().forEach(function (m) { if (dayKey(m.t) !== key) return; var c = color(m); if (c === YEL) t.y = 1; else if (c === BLU) t.b = 1; else t.r = 1; }); return t; }
+  function dayMarks(key) { return list().filter(function (m) { return dayKey(m.t) === key; }); }
   function color(m) { return m.flag ? RED : (m.own ? YEL : (isReal(m) ? RED : BLU)); }
   function pinIcon(m, sel) {
     var col = color(m), hollow = m.own && m.status === 'belum', sc = sel ? 1.35 : 1;
@@ -489,5 +491,5 @@
   }
 
   getDev();
-  HA.lok = { open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, select: select, _dec: dec, _enc: enc };
+  HA.lok = { dayTypes: dayTypes, dayMarks: dayMarks, open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, select: select, _dec: dec, _enc: enc };
 })();

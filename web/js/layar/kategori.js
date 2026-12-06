@@ -146,6 +146,7 @@
   };
   function dm(x) { var a = String(x || '').split('-'); return a.length === 3 ? a[2] + '/' + a[1] : ''; }
   function calLabel() {
+    if (HA.calHdr) HA.calHdr();
     var e = $('mapCalT'); if (!e) return;
     var k = KM.mode === 'kategori';
     e.textContent = k && KM.all ? 'Semua' : k && KM.range ? dm(KM.from) + '–' + dm(KM.to) : dm(S.mapDay || S.today);
@@ -154,6 +155,7 @@
   function openCal() {
     var k = KM.mode === 'kategori';
     if (k && KM.all) { toast('Mode Semua: semua tanggal tampil'); return; }
+    if (!(k && KM.range)) { if (HA.calShow) HA.calShow(); return; }
     if (HA.DM && HA.DM.closePanel) HA.DM.closePanel();
     var rng = k && KM.range, mx = S.today;
     HA.openSheet('<div class="grab"></div><div class="bth"><div class="st">' + (rng ? 'RENTANG TANGGAL' : 'TANGGAL') + '</div><button class="btn pri" id="calOk">Selesai</button></div>' + (rng
@@ -215,7 +217,7 @@
     $('mapBase').onclick = KM.toggleBase;
     $('mapMode').onclick = function () { setMode(KM.mode === 'kategori' ? 'lintasan' : 'kategori'); };
     srchWire(); stripWire();
-    if ($('mapCal')) $('mapCal').onclick = openCal;
+    if ($('hdrDate')) $('hdrDate').onclick = openCal;
     $('katInfo').onclick = function () { if (KM.only) { KM.only = null; draw(); stripDraw(); toast('Semua kategori tampil'); } };
     $('katLay').onclick = function () {
       HA.pickMaster('LAPISAN: PILIH MASTER', function (m) {

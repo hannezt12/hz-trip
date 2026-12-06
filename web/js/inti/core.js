@@ -212,6 +212,8 @@
     if (v !== 'spido') spSetActive(false); else spResetMain();
     if (S.sel) exitSel();
     $('ttl').textContent = TITLES[v];
+    $('top').classList.toggle('mapmode', v === 'lintasan');
+    if (v === 'lintasan' && HA.calHdr) HA.calHdr();
     document.querySelectorAll('#drawer a[data-go]').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-go') === v); });
     closeDrawer();
     if (v !== 'riwayat') closeMini(true);
@@ -247,6 +249,7 @@
 
   // Tombol back Android (dipanggil dari MainActivity): true = sudah ditangani di halaman.
   window.hzBack = function () {
+    if (HA.calBack && HA.calBack()) return true;
     if (HA.d5Back && HA.d5Back()) return true;
     if (HA.klBack && HA.klBack()) return true;
     if (HA.layBack && HA.layBack()) return true;

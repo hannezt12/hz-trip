@@ -331,7 +331,7 @@
     go('lintasan');
   }
   function openMap() {
-    if (!HA.mapKeep) { S.mapDay = S.today; HA.mapSel = -1; HA.fitted = false; }
+    if (!HA.mapKeep) { if (!S.mapDay) S.mapDay = S.today; HA.mapSel = -1; HA.fitted = false; }
     HA.mapKeep = false;
     setTimeout(function () {
       if (!ensureMap()) { $('mapMsg').textContent = 'Peta tidak tersedia'; return; }

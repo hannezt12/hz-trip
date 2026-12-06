@@ -1369,3 +1369,30 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .lkDot{display:inline-block;width:0.7rem;height:0.7rem;border-radius:50%;margin-right:0.6rem;border:2px solid #fff;flex:none}
 .lkDot.y{background:#F5C518}.lkDot.r{background:#FF5B50}.lkDot.b{background:#3B82F6}.lkDot.f{background:#FF5B50;box-shadow:0 0 0 2px #fff}
 .lkIdb .idt{text-align:left}#lkCard{text-align:left}
+
+/* v0.27.58 kalender Lintasan (meniru My Trip v0.3.16) */
+#top .hdate{display:none;background:none;border:0;cursor:pointer;min-height:2.75rem;font-family:var(--cond);font-weight:600;font-size:1.25rem;color:var(--tx);padding:0 .75rem 0 .5rem;white-space:nowrap;align-items:center;margin-left:auto}
+#top.mapmode .hdate{display:flex}
+#top.mapmode .ttl{flex:none;text-align:left;margin-left:.25rem}
+#top.mapmode>div:last-child{display:none}
+#v-lintasan{position:relative}
+#calSheet{position:absolute;inset:0;z-index:560;display:none;background:rgba(0,0,0,.55);align-items:flex-start;justify-content:center;padding:.5rem .75rem}
+#calSheet.on{display:flex}
+#calBox{width:100%;max-width:24rem;background:var(--card);border:2px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.28),0 .25rem .75rem rgba(0,0,0,.5);border-radius:1rem;padding:.625rem}
+:root[data-theme=light] #calBox{border-color:var(--line);box-shadow:0 .25rem .75rem rgba(0,0,0,.25)}
+.calh{display:flex;align-items:center;gap:.375rem;margin-bottom:.5rem}
+.calh b{font-family:var(--cond);font-size:1.25rem;font-weight:600;color:var(--tx);letter-spacing:.03em;order:1}
+.calh button{min-width:2.75rem;height:2.75rem;border-radius:.75rem;border:0;background:var(--sf);color:var(--tx);font-size:1.5rem;font-weight:700;cursor:pointer}
+.calh .cto{font-size:.875rem;padding:0 .625rem;font-family:var(--cond);letter-spacing:.04em;order:2;margin-left:.25rem}
+.calh button[data-c=prev]{margin-left:auto;order:5}.calh button[data-c=next]{order:6}
+.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:.25rem}
+.cw{font-style:normal;text-align:center;font-size:.75rem;color:var(--tx2);font-weight:700;letter-spacing:.04em}
+.cd{position:relative;height:3rem;border:0;border-radius:.5rem;background:var(--sf);color:var(--tx);cursor:pointer;padding:0;overflow:hidden;font:inherit}
+.cd.tr{background:linear-gradient(var(--sf) 50%,var(--c) 50%)}
+.cd span{position:absolute;left:0;right:0;top:50%;transform:translateY(-45%);text-align:center;font-family:var(--cond);font-weight:700;font-size:1.25rem;text-shadow:0 0 3px var(--card)}
+.cd.td span{text-decoration:underline}
+.cd.sel{box-shadow:inset 0 0 0 2px var(--tx)}
+.cd:disabled{opacity:.3;cursor:default}
+.cd u{position:absolute;top:.1875rem;right:.1875rem;display:flex;flex-direction:row-reverse;gap:.125rem;text-decoration:none}
+.cd u i{display:block;width:.4375rem;height:.4375rem}
+.cd u .y{background:#F5C518}.cd u .b{background:#3B82F6}.cd u .r{background:#FF5B50}
