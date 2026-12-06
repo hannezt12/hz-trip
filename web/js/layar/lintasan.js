@@ -230,11 +230,29 @@
       else { st.acc.setLatLng(ll); st.acc.setRadius(p.coords.accuracy || 20); }
       if (!st.dot) st.dot = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#4285F4', fillOpacity: 1, interactive: false, className: 'locdot' }).addTo(m);
       else st.dot.setLatLng(ll);
-      if (st.want) { st.want = false; HA.accToast(st.accV, 0); st.follow = true; if (st.btn) st.btn.classList.add('on'); m.setView(ll, Math.max(m.getZoom(), 17)); }
-      else if (st.follow) m.panTo(ll, { animate: true });
+      if (st.want) { st.want = false; HA.accToast(st.accV, 0); flyHere(m, st, ll); }
+      else if (st.follow && !st.flying) m.panTo(ll, { animate: true });
     }, function (e) {
       if (st.want) { st.want = false; toast(e && e.code === 1 ? 'Izin lokasi belum diberikan' : 'Lokasi belum didapat. Pastikan GPS menyala.'); }
     }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+  }
+  // v0.27.60 efek melayang: naik (zoom keluar), meluncur, turun ke lokasi. Lama 2-6 detik menurut jarak; dekat = zoom halus saja
+  function flyDone(m, st) {
+    if (!st.flying) return; st.flying = false; clearTimeout(st.flyT);
+    if (m._base && st.tOpt) { m._base.options.updateWhenZooming = st.tOpt.uz; m._base.options.updateInterval = st.tOpt.ui; st.tOpt = null; }
+    if (st.follow && st.pos) { try { m.panTo(st.pos, { animate: true, duration: 0.4 }); } catch (e) {} }
+  }
+  function flyHere(m, st, ll) {
+    var z0 = m.getZoom(), z = Math.max(z0, 17), d = m.distance(m.getCenter(), L.latLng(ll[0], ll[1])), dz = Math.abs(z - z0);
+    st.follow = true; if (st.btn) st.btn.classList.add('on');
+    if (st.flying) { try { m.stop(); } catch (e) {} flyDone(m, st); }
+    if (typeof m.flyTo !== 'function' || (d < 50 && dz < 1)) { m.setView(ll, z, { animate: true, duration: 1 }); return; }
+    var dur = Math.min(6, Math.max(2, 2 + 1.6 * Math.log(1 + d / 300) / Math.LN10 + dz * 0.15));
+    st.flying = true;
+    if (m._base) { st.tOpt = { uz: m._base.options.updateWhenZooming, ui: m._base.options.updateInterval }; m._base.options.updateWhenZooming = false; m._base.options.updateInterval = 250; }
+    m.once('moveend', function () { flyDone(m, st); });
+    clearTimeout(st.flyT); st.flyT = setTimeout(function () { flyDone(m, st); }, dur * 1000 + 800);
+    m.flyTo(ll, z, { animate: true, duration: dur, easeLinearity: 0.25 });
   }
   function makeLocate(m) {
     if (m._loc) return;
@@ -248,7 +266,7 @@
         b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
         b.onclick = function () {
           if (st.id === null) locStart(m);
-          if (st.pos) { st.follow = true; b.classList.add('on'); m.setView(st.pos, Math.max(m.getZoom(), 17)); HA.accToast(st.accV, Date.now() - st.fixT); }
+          if (st.pos) { flyHere(m, st, st.pos); HA.accToast(st.accV, Date.now() - st.fixT); }
           else { st.want = true; toast('Mencari GPS…'); }
         };
         st.btn = b;
@@ -256,7 +274,7 @@
       }
     });
     new Ctl().addTo(m);
-    m.on('dragstart', function () { st.follow = false; if (st.btn) st.btn.classList.remove('on'); });
+    m.on('dragstart', function () { if (st.flying) { try { m.stop(); } catch (e) {} flyDone(m, st); } st.follow = false; if (st.btn) st.btn.classList.remove('on'); });
     m.on('unload', function () { locStop(m); });
     locStart(m);
   }
