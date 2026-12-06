@@ -120,6 +120,38 @@
     var p = prof(), now = t || Date.now();
     return { id: now + '-' + p.nip, t: now, lat: lat, lng: lng, acc: Math.round(acc || 0), own: true, src: src, pan: p.pan, leng: p.leng, nip: p.nip, model: DEV.seri, dev: DEV.dev, at: p.at || 0, nt: '', cat: '', blok: '', mock: mock ? 1 : 0, flag: mock ? 'palsu' : '', status: 'belum' };
   }
+  // ---------- Titik baru dari Ukur (satu titik): sumber 'peta', pin kuning, tanpa GPS ----------
+  function tandaPeta(lat, lng, done) {
+    needProf(function () {
+      getDev().then(function () {
+        var now = Date.now(), nn = nextNo(now);
+        if (nn > 100) { toast('Batas 100 titik hari ini sudah tercapai. Titik baru bisa dibuat besok.'); return; }
+        var b = HA.blockAt ? HA.blockAt(L.latLng(lat, lng)) : null, bk = b && b.conf ? String(b.name) : '', p = prof();
+        var nm = aw(p.pan) + '.' + hari(now) + '.' + nn;
+        openSheet('<div class="grab"></div><div class="st">Titik baru</div>' +
+          '<div class="tbR"><span>Nama titik</span><b>' + esc(nm) + '</b></div>' +
+          '<div class="tbR"><span>Tanggal dan jam</span><b class="s">' + dt(now) + '</b></div>' +
+          '<div class="muted" style="margin:2px 0 8px">' + (+lat).toFixed(6) + ', ' + (+lng).toFixed(6) + (bk ? ' · Blok ' + esc(bk) : '') + '</div>' +
+          '<label class="ukDt" style="display:block">Catatan<textarea id="tbNote" maxlength="200" rows="3" placeholder="Instruksi atau keterangan (boleh kosong)" class="tbTa"></textarea></label>' +
+          '<div class="row" style="margin-top:12px;gap:8px"><button class="btn" id="tbNo" aria-label="Batal" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="btn" id="tbOk" aria-label="Simpan" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button><button class="btn pri" id="tbSd" aria-label="Simpan dan kirim" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-5 4-8 10-8h4"/><path d="M14 4l4 4-4 4"/></svg></button></div>');
+        $('tbNo').onclick = closeSheet;
+        function make(send) {
+          var t = Date.now(), n2 = nextNo(t), note = String($('tbNote').value || '').trim().slice(0, 200);
+          if (n2 > 100) { closeSheet(); toast('Batas 100 titik hari ini sudah tercapai. Titik baru bisa dibuat besok.'); return; }
+          closeSheet();
+          var m = base('peta', +(+lat).toFixed(6), +(+lng).toFixed(6), 0, t, false);
+          m.nt = aw(m.pan) + '.' + hari(t) + '.' + n2; m.cat = note; m.blok = bk; m.status = send ? 'belum' : 'lokal'; useNo(t, n2);
+          var a = list(); a.push(m); while (a.length > MAXN) a.shift();
+          S.settings.lokOn = true; save(); scopeFor(m); draw();
+          toast('Titik ' + m.nt + ' tersimpan');
+          if (send) kirim(m, false);
+          if (done) done(m);
+        }
+        $('tbOk').onclick = function () { make(false); };
+        $('tbSd').onclick = function () { make(true); };
+      });
+    });
+  }
   // tanda blok yang dikirim memakai format lengkap (dipanggil titik-ui.js)
   function tandaKml(t, cb, nama) {
     needProf(function () {
@@ -398,7 +430,7 @@
   }
   function ui() { renderCard(); renderMini(); var mm = $('mapMsg'); if (mm) mm.style.visibility = cardEl && cardEl.classList.contains('on') ? 'hidden' : ''; }
   function select(id, move) {
-    var m = find(id); if (!m) return;
+    var m = find(id); if (!m || HA.ukurOn) return;
     if (HA.map && !HA.map._lokHook) { HA.map._lokHook = 1; HA.map.on('click', function () { if (selId) deselect(); }); }
     selId = id; draw(); ui();
     if (move && HA.map) HA.map.setView([m.lat, m.lng], Math.max(HA.map.getZoom(), 18));
@@ -491,5 +523,5 @@
   }
 
   getDev();
-  HA.lok = { dayTypes: dayTypes, dayMarks: dayMarks, open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, select: select, _dec: dec, _enc: enc };
+  HA.lok = { tandaPeta: tandaPeta, dayTypes: dayTypes, dayMarks: dayMarks, open: open, prof: prof, profSheet: profSheet, tandaKml: tandaKml, isTitik: isTitik, incoming: incoming, kirimSaya: kirimSaya, draw: draw, select: select, _dec: dec, _enc: enc };
 })();

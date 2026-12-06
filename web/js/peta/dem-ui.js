@@ -147,7 +147,7 @@
     function tile(id, label, st, badge) { return '<button type="button" class="tile' + (st ? ' st' : '') + '" data-t="' + id + '">' + IC[id] + '<span>' + label + '</span>' + (badge ? '<i class="tbd" id="bd_' + id + '"></i>' : '') + '</button>'; }
     var TILES = [['search', 'Cari'], ['daftar', 'Daftar tanda'], ['lokasi', 'Lokasi'], ['isi', 'Ketuk isi', 1], ['contour', 'Kontur', 1], ['slopeLayer', 'Lereng', 1], ['hach', 'Arsiran', 1], ['v3d', '3D', 1], ['slopeTap', 'Info lereng', 1], ['prof', 'Profil', 1],
       ['src', 'Sumber DEM', 1], ['blkOn', 'Blok', 1, 1], ['rowOn', 'Arah row', 1], ['wlOn', 'Water lock', 1], ['lakesOn', 'Lebung & drainase', 1, 1], ['linesOn', 'Jalan bantu', 1], ['tempat', 'Tempat', 1], ['batDesa', 'Batas', 1], ['play', 'Putar', 1],
-      ['draw', 'Buat baru'], ['fill', 'Isi blok'], ['measure', 'Ukur'], ['walk', 'Walking']];
+      ['draw', 'Buat baru'], ['fill', 'Isi blok'], ['walk', 'Walking']];
     var RARE = { v3d: 1, slopeLayer: 1, hach: 1, slopeTap: 1, prof: 1 };
     function tileShown(id) { var t = S.settings.tileShow || {}; if (t[id] != null) return !!t[id]; return !!(id === 'slopeLayer' ? S.settings.slopeLayer : id === 'hach' ? S.settings.hach : false); }
     HA.DM.rare = [['v3d', '3D'], ['slopeLayer', 'Kemiringan (Lereng)'], ['hach', 'Arsiran'], ['slopeTap', 'Info lereng'], ['prof', 'Profil']]; HA.DM.tileShown = tileShown;
@@ -305,11 +305,28 @@
         b.type = 'button'; b.setAttribute('aria-label', 'Alat peta'); b.innerHTML = ICO_T;
         L.DomEvent.disableClickPropagation(b);
         b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-        b.onclick = function () { var open = panel.style.display === 'none'; if (open && HA.DM.edit) { toast('Selesaikan atau batalkan edit dulu'); return; } if (open) HA.closeAll({ panel: true }); panel.style.display = open ? 'block' : 'none'; b.classList.toggle('open', open); sync(); };
+        b.onclick = function () { if (HA.ukurOn) { toast('Selesaikan Ukur dulu'); return; } var open = panel.style.display === 'none'; if (open && HA.DM.edit) { toast('Selesaikan atau batalkan edit dulu'); return; } if (open) HA.closeAll({ panel: true }); panel.style.display = open ? 'block' : 'none'; b.classList.toggle('open', open); sync(); };
         HA.DM.main = b; closeP = function () { panel.style.display = 'none'; b.classList.remove('open'); }; HA.DM.closePanel = closeP; return b;
       }
     });
     new Ctl().addTo(m);
+    // tombol Ukur tepat di atas Alat (v0.27.59): ketuk = mulai Ukur, ketuk lagi = selesai
+    new (L.Control.extend({
+      options: { position: 'bottomright' },
+      onAdd: function () {
+        var b = L.DomUtil.create('button', 'locbtn tpbtn leaflet-control');
+        b.type = 'button'; b.setAttribute('aria-label', 'Ukur');
+        b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Ukur</span>';
+        L.DomEvent.disableClickPropagation(b);
+        b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        b.onclick = function () {
+          if (HA.ukurOn) { if (HA.ukurEnd) HA.ukurEnd(); return; }
+          if (HA.DM.edit) { toast('Selesaikan atau batalkan edit dulu'); return; }
+          if (HA.KM) HA.KM.fillTap = false; closeP(); HA.measureStart();
+        };
+        HA.DM.ukBtn = b; if (HA.ukurOn) b.classList.add('on'); return b;
+      }
+    }))().addTo(m);
     // ketuk di luar panel menutup panel saja (ketukan tidak diteruskan ke peta)
     m.getContainer().addEventListener('click', function (e) {
       if (panel.style.display === 'none') return;

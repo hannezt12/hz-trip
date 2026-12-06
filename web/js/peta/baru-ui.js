@@ -252,7 +252,7 @@
       clearTimeout(tipT); tipT = setTimeout(hideTip, 6000); setTimeout(function () { document.addEventListener('pointerdown', onDoc, true); }, 0);
     };
     function place() {
-      var mb = (HA.DM && HA.DM.main && HA.DM.main.getBoundingClientRect().width) ? HA.DM.main : (map._loc && map._loc.btn), cr = box.getBoundingClientRect();
+      var mb = (HA.DM && HA.DM.ukBtn && HA.DM.ukBtn.getBoundingClientRect().width) ? HA.DM.ukBtn : ((HA.DM && HA.DM.main && HA.DM.main.getBoundingClientRect().width) ? HA.DM.main : (map._loc && map._loc.btn)), cr = box.getBoundingClientRect();
       if (mb) { var r = mb.getBoundingClientRect(); if (r.width) { add.style.left = Math.round(r.left - cr.left + (r.width - add.offsetWidth) / 2) + 'px'; add.style.top = Math.round(r.top - cr.top - add.offsetHeight - 14) + 'px'; add.style.right = 'auto'; add.style.bottom = 'auto'; return; } }
       add.style.right = '0.6rem'; add.style.bottom = '9rem'; add.style.left = 'auto'; add.style.top = 'auto';
     }
@@ -350,19 +350,23 @@
       undo.querySelector('button').onclick = function () { pts = snapPts.map(function (p) { return p.slice(); }); closed = null; undo.style.display = 'none'; clearTimeout(undoT); upd(); };
       clearTimeout(undoT); undoT = setTimeout(function () { undo.style.display = 'none'; }, 4000);
     }
-    map.getContainer().classList.add('ukon');
+    map.getContainer().classList.add('ukon'); HA.ukurOn = true;
+    if (HA.DM && HA.DM.ukBtn) HA.DM.ukBtn.classList.add('on');
+    (function () { var sh = document.querySelector('.sunAcc.open .sunHd'); if (sh) sh.click(); })();
     function end() {
+      HA.ukurOn = false; HA.ukurEnd = null; if (HA.DM && HA.DM.ukBtn) HA.DM.ukBtn.classList.remove('on');
       map.getContainer().classList.remove('ukon');
       hideTip(); clearTimeout(undoT);
       map.off('move', upd); window.removeEventListener('resize', place);
       map._lakeDraw = null; HA.ukurBack = null; map.removeLayer(g); if (tkc) tkc.destroy();
       clearTimeout(imgT); imgSeq++; map.off('resize', placeCross); cross.remove(); add.remove(); card.remove(); img.remove(); sv.remove(); tip.remove(); undo.remove();
     }
+    HA.ukurEnd = function () { var nt = tkc ? tkc.count() : 0; end(); toast(nt ? nt + ' tanda tersimpan' : 'Ukur selesai'); };
     // tombol Back Android: 1x hapus titik terakhir, 3x cepat (jeda <= 300 ms) hapus semua, lagi = keluar
     HA.ukurBack = function () {
       var now = Date.now();
       if (now < ms.ign) return true;
-      if (TK()) { var nt = tkc.count(); end(); toast(nt ? nt + ' tanda tersimpan' : 'Ukur selesai'); return true; }
+      if (TK()) { HA.ukurEnd(); return true; }
       if (now - ms.last <= 300) ms.rapid++; else { ms.rapid = 1; ms.snap = pts.map(function (p) { return p.slice(); }); }
       ms.last = now;
       if (ms.rapid >= 3) {
@@ -413,6 +417,7 @@
     function dateVal(def) { var v = $('ukDate') ? $('ukDate').value : ''; return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : def; }
     // titik (1 titik) atau garis (titik tidak menyatu): boleh di dalam maupun di luar blok
     function saveOpen() {
+      if (!closed && pts.length === 1 && HA.lok && HA.lok.tandaPeta) { HA.lok.tandaPeta(pts[0][0], pts[0][1], function () { pts = []; upd(); }); return; }
       var P = pts.map(r6), kind = P.length === 1 ? 'pt' : 'ln', hit = null;
       P.forEach(function (p) { if (hit) return; var b = HA.blockAt(L.latLng(p[0], p[1])); if (b && b.conf) hit = b; });
       var d = HA.tandaData(), br = HA.tandaBrush(), cat = br.cat, sb = br.sub, def = S.mapDay || S.today;
@@ -476,7 +481,7 @@
     add.onclick = addPt; sv.onclick = doSave;
     place(); setTimeout(place, 300); upd();
     tkc = HA.titikCtl ? HA.titikCtl(map, { onChange: function () { upd(); } }) : null;
-    toast('Geser peta, ketuk + untuk titik. Tombol Tanda di kanan atas untuk tanda titik');
+    toast('Geser peta, ketuk +. Satu titik lalu Simpan = Titik baru');
   }
 
   // ---------- daftar biasa: ketuk = lihat, tekan lama = Edit / Hapus / Pilih banyak ----------

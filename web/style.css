@@ -1286,7 +1286,7 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .sunLb{white-space:nowrap}
 .sunLb span{display:inline-block;transform:translate(-50%,-50%);font-weight:700;font-size:0.75rem;text-shadow:-1px -1px 0 #06202B,1px -1px 0 #06202B,-1px 1px 0 #06202B,1px 1px 0 #06202B}
 .v3on .sunAcc{display:none}
-.ukon .sunAcc{margin-top:12.5rem}
+.ukon .sunAcc{margin-top:13.4rem}
 .sunSw{display:flex;justify-content:space-between;align-items:center;gap:0.5rem;font-weight:600;padding:0.1rem 0 0.4rem;margin-bottom:0.3rem;border-bottom:1px solid var(--line)}
 .sunSw input{width:1.4rem;height:1.4rem;accent-color:#FFC94D}
 .sunMini{background:var(--ov);border:1px solid var(--line);border-radius:0.75rem;padding:0.2rem 0.4rem;margin-top:0.25rem}
@@ -1396,3 +1396,10 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .cd u{position:absolute;top:.1875rem;right:.1875rem;display:flex;flex-direction:row-reverse;gap:.125rem;text-decoration:none}
 .cd u i{display:block;width:.4375rem;height:.4375rem}
 .cd u .y{background:#F5C518}.cd u .b{background:#3B82F6}.cd u .r{background:#FF5B50}
+/* v0.27.59 Ukur di atas Alat, lembar Titik baru, kapsul matahari terkunci saat Ukur */
+.locbtn.tpbtn span{font-size:0.5625rem;font-weight:700}
+.ukon .sunAcc,.ukon .sunFab{pointer-events:none}
+.tbR{display:flex;justify-content:space-between;align-items:baseline;margin:0.3rem 0;color:var(--mu)}
+.tbR b{font-family:var(--cond,inherit);font-size:1.5rem;color:var(--tx)}
+.tbR b.s{font-size:1.125rem}
+.tbTa{width:100%;min-height:4.5rem;border-radius:0.75rem;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0.6rem 0.75rem;font:inherit;font-size:1rem;resize:none;margin-top:0.25rem}

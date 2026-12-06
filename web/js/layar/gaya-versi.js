@@ -24,7 +24,7 @@
       '<div class="fgR"><span>Cakupan</span><div class="seg" id="fgSc"><button data-v="blok"' + (!fgArea ? ' class="on"' : '') + '>Blok penuh</button><button data-v="area"' + (fgArea ? ' class="on"' : '') + '>Area gambar</button></div></div>' +
       '<div class="fgR"><span>Gaya</span><div class="seg" id="fgM"><button data-v=""' + (!g.m ? ' class="on"' : '') + '>Ikut kategori</button><button data-v="isi"' + (g.m === 'isi' ? ' class="on"' : '') + '>Isi</button><button data-v="tepi"' + (g.m === 'tepi' ? ' class="on"' : '') + '>Garis tepi</button></div></div>' +
       '<div class="fgR"><span>Tebal tepi</span><input type="number" id="fgW" min="1" max="12" step="1" value="' + (g.w || '') + '" placeholder="kategori"><span>Warna</span><input type="color" id="fgC" value="' + (g.col || base) + '"><button type="button" class="btn" id="fgC0">Ikut kategori</button></div>' +
-      (fgArea ? '<div class="muted fgT">Gambar area dengan tombol Ukur (Alat peta). Bagian di dalam blok jadi tanda dengan gaya ini.</div>' : '<div class="muted fgT">Ketuk blok (sementara), atur gaya, lalu Simpan. Ketuk lagi untuk melepas.</div>' + pendHtml());
+      (fgArea ? '<div class="muted fgT">Gambar area dengan tombol Ukur (kolom kanan peta). Bagian di dalam blok jadi tanda dengan gaya ini.</div>' : '<div class="muted fgT">Ketuk blok (sementara), atur gaya, lalu Simpan. Ketuk lagi untuk melepas.</div>' + pendHtml());
   }
   // ---- tanda tertunda (pratinjau) : ketuk blok = sementara, Simpan(N)/Batal
   var MAXP = 20, pend = { list: [], date: null, wk: null, wkSet: false, note: '' }, pvL = null;
