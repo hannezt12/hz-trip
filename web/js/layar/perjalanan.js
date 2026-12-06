@@ -29,10 +29,53 @@
     return null;
   }
   HA.pjOf = pjOf;
+
+  // ---------- Perjalanan otomatis (v0.27.57) ----------
+  // Trip hari berikutnya yang dimulai kurang dari 1 jam setelah trip terakhir hari sebelumnya (melewati tengah malam)
+  // digabung otomatis. Perjalanan dibongkar Han tidak dibuat ulang (kunci disimpan di S.ov.pjNo).
+  function nextDay(ymd) { var p = ymd.split('-'); return T.ymd(new Date(+p[0], +p[1] - 1, +p[2] + 1).getTime()); }
+  function autoName(g) {
+    var sp = span(g);
+    if (!sp.a) return g.name;
+    if (sp.a === sp.b) return sd(sp.a);
+    var a = sp.a.split('-'), b = sp.b.split('-');
+    return a[1] === b[1] ? (+a[2]) + '–' + sd(sp.b) : sd(sp.a) + ' – ' + sd(sp.b);
+  }
+  function groupOfTrip(ymd, id) {
+    var gs = groups();
+    for (var i = 0; i < gs.length; i++) for (var k = 0; k < gs[i].m.length; k++) if (gs[i].m[k].d === ymd && gs[i].m[k].id === id) return gs[i];
+    return null;
+  }
+  // rows: [{ymd, fs, ls}] urut naik; fs/ls = trip pertama/terakhir hari itu {id, s, e, lab}. Mengembalikan true bila ada perubahan.
+  HA.pjAuto = function (rows) {
+    var no = S.ov.pjNo || (S.ov.pjNo = []), changed = false;
+    for (var i = 0; i < rows.length - 1; i++) {
+      var a = rows[i], b = rows[i + 1];
+      if (b.ymd !== nextDay(a.ymd) || !a.ls || !b.fs) continue;
+      var gap = b.fs.s - a.ls.e;
+      if (gap < 0 || gap >= 3600000 || a.ls.lab !== b.fs.lab) continue;
+      var key = a.ls.id + '>' + b.fs.id;
+      if (no.indexOf(key) >= 0) continue;
+      var ga = groupOfTrip(a.ymd, a.ls.id), gb = groupOfTrip(b.ymd, b.fs.id);
+      if (gb) continue;                       // trip hari berikutnya sudah masuk perjalanan
+      if (ga) {
+        if (!ga.auto) continue;               // perjalanan buatan sendiri tidak diubah
+        ga.m.push({ d: b.ymd, id: b.fs.id, s: b.fs.s, e: b.fs.e });
+        (ga.ks = ga.ks || []).push(key);
+        ga.name = autoName(ga);
+      } else {
+        var g = { id: 'pa' + a.ls.id, name: '', label: a.ls.lab, dl: {}, auto: true, ks: [key], m: [{ d: a.ymd, id: a.ls.id, s: a.ls.s, e: a.ls.e }, { d: b.ymd, id: b.fs.id, s: b.fs.s, e: b.fs.e }] };
+        g.name = autoName(g);
+        groups().push(g);
+      }
+      changed = true;
+    }
+    return changed;
+  };
   HA.pjHtml = function () {
     var gs = groups().slice().sort(function (a, b) { return span(b).b < span(a).b ? -1 : 1; });
-    var h = '<div class="pjH"><b>PERJALANAN</b><button class="btn sm" id="pjNew">+ Buat perjalanan</button></div>';
-    if (!gs.length) return h + '<div class="muted" style="margin-bottom:8px">Gabungkan trip dari beberapa tanggal (misalnya dinas luar kota) menjadi satu perjalanan.</div>';
+    if (!gs.length) return '';
+    var h = '<div class="pjH"><b>PERJALANAN</b></div>';
     return h + gs.map(function (g) {
       var s = span(g), su = g.sum || {};
       return '<button class="pjr" data-g="' + g.id + '"><div class="pjn"><b>' + esc(g.name) + '</b>' + lab(g.label) + '</div><div class="pjs">' +
@@ -42,7 +85,6 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t.closest) return;
-    if (t.closest('#pjNew')) { openForm(null); return; }
     var b = t.closest('.pjr');
     if (b) openGroup(b.getAttribute('data-g'));
   });
@@ -108,7 +150,7 @@
     if (!m.length) { HA.toast('Pilih minimal satu trip'); return; }
     var g = F.g;
     if (!g) { g = { id: 'pj' + Date.now(), name: name, label: label, dl: {}, m: m }; groups().push(g); }
-    else { g.name = name; g.label = label; g.m = m; g.dl = g.dl || {}; Object.keys(g.dl).forEach(function (d) { if (g.dl[d] === label || !m.some(function (z) { return z.d === d; })) delete g.dl[d]; }); }
+    else { g.auto = false; g.name = name; g.label = label; g.m = m; g.dl = g.dl || {}; Object.keys(g.dl).forEach(function (d) { if (g.dl[d] === label || !m.some(function (z) { return z.d === d; })) delete g.dl[d]; }); }
     HA.saveOv();
     HA.toast('Perjalanan "' + name + '" tersimpan');
     refreshList();
@@ -149,6 +191,7 @@
       $('pjKml').onclick = function () { HA.groupExport(g, 'kml'); };
       $('pjDel').onclick = function () {
         HA.askConfirm('Bongkar perjalanan "' + g.name + '"?', 'Hanya pengelompokan yang dilepas. Trip dan data GPS tidak berubah.', 'Bongkar', function () {
+          if (g.ks) { var no = S.ov.pjNo || (S.ov.pjNo = []); g.ks.forEach(function (k) { if (no.indexOf(k) < 0) no.push(k); }); }
           S.ov.groups = groups().filter(function (z) { return z.id !== g.id; });
           HA.saveOv(); HA.closeSheet(); HA.toast('Perjalanan dibongkar'); refreshList();
         });

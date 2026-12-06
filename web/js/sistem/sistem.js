@@ -282,7 +282,7 @@
     { g: '' },
     { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
     { g: '' },
-    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.56'; } }
+    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.57'; } }
   ];
   // Versi simpanan master: pilih master dulu (bila lebih dari satu), lalu buka daftar versinya
   HA.vmPick = function () {

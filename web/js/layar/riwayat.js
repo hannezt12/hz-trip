@@ -144,7 +144,7 @@
   HA.sumReset = function () { RWC = {}; RWSIG = ''; rwSave(); };
   function hash(str) { var h = 5381, i; for (i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function rwGlobalSig() {
-    try { RWSIG = hash(JSON.stringify([S.settings.unitType, S.settings.unitLog, S.settings.schedule, S.settings.units, S.ov.trips, S.ov.groups, 'a56'])); } catch (e) { RWSIG = String(Date.now()); }
+    try { RWSIG = hash(JSON.stringify([S.settings.unitType, S.settings.unitLog, S.settings.schedule, S.settings.units, S.ov.trips, S.ov.groups, 'a57'])); } catch (e) { RWSIG = String(Date.now()); }
   }
   function sumSig(ymd) {
     var a = S.ov.arch && S.ov.arch[ymd];
@@ -180,9 +180,12 @@
     if (c && c.sig === sig && ymd !== T.ymd(Date.now())) return Promise.resolve(c);
     return Plug.readDay({ date: ymd }).then(function (r) {
       var res = detectDay(ymd, r.text), tr = edited(ymd, res);
-      var a = { sig: sig, Kerja: zero(), Pribadi: zero() };
+      var a = { sig: sig, Kerja: zero(), Pribadi: zero(), fs: null, ls: null };
       tr.forEach(function (t) {
         var v; try { v = tripView(t); } catch (e) { return; }
+        var ed = { id: t.id, s: t.start, e: t.end, lab: v.label };
+        if (!a.fs || t.start < a.fs.s) a.fs = ed;
+        if (!a.ls || t.end > a.ls.e) a.ls = ed;
         var o = v.label === 'Kerja' ? a.Kerja : a.Pribadi;
         o.n++; o.km += t.km; if (t.max > o.mx) o.mx = t.max; o.s += hmOfTrip(t, res.points, ymd);
       });
@@ -198,8 +201,8 @@
   function cols(o) {
     var hm = o.s / 3600, km = o.km, avg = hm > 0 ? km / hm : 0;
     if (o.mx > 0 && avg > o.mx) avg = o.mx;
-    function c(l, v) { return '<div><i>' + l + '</i><b>' + v + '</b></div>'; }
-    return '<div class="rwG">' + c('MAX', Math.round(o.mx)) + c('AVG', Math.round(avg)) + c('HM', fmt1(hm)) + c('KM', fmt1(km)) + c('TRIP', o.n) + '</div>';
+    function c(l, v, col) { return '<div><i>' + l + '</i><b' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</b></div>'; }
+    return '<div class="rwG">' + c('MAX', Math.round(o.mx), zc(o.mx)) + c('AVG', Math.round(avg)) + c('HM', fmt1(hm)) + c('KM', fmt1(km)) + c('TRIP', o.n) + '</div>';
   }
   function segHtml() {
     var k = kindOf();
@@ -247,7 +250,16 @@
       var out = [], i = 0, N = ds.length;
       function nextChunk() {
         if (tok !== rwBusy || S.view !== 'riwayat' || S.hMode !== 'list') { rwSave(); return; }
-        if (i >= N) { RW = out; rwSave(); renderMonth(); return; }
+        if (i >= N) {
+          RW = out; rwSave();
+          try {
+            if (HA.pjAuto) {
+              var asc = out.filter(function (d) { return d.a && d.a.fs && d.a.ls; }).sort(function (x, y) { return x.ymd < y.ymd ? -1 : 1; });
+              if (HA.pjAuto(asc.map(function (d) { return { ymd: d.ymd, fs: d.a.fs, ls: d.a.ls }; }))) { HA.saveOv(); rwGlobalSig(); }
+            }
+          } catch (e) {}
+          renderMonth(); return;
+        }
         var part = ds.slice(i, i + 6);
         i += 6;
         return Promise.all(part.map(function (d) { return dayAgg(d).then(function (a) { return { ymd: d, a: a }; }); })).then(function (rows) {
@@ -260,10 +272,9 @@
     }).catch(function () { if (tok === rwBusy) { RW = []; renderMonth(); } });
   }
   function fillDayClimb() {
-    var day = S.hDay, kind = kindOf(), tot = 0, got = 0;
+    var day = S.hDay, tot = 0, got = 0;
     var items = S.hTrips.map(function (x) { return { t: x.t, pts: S.hPts, x: x }; });
     items.forEach(function (it, i) {
-      if (!S.sel && it.x.label !== kind) return;
       climbOfTrip(it.t, it.pts).then(function (c) {
         if (!c || day !== S.hDay) return;
         var el = document.querySelector('#tripList [data-cl="' + i + '"]');
@@ -302,24 +313,22 @@
     $('dLabel').textContent = T.dateLong(S.hDay);
     $('dPick').value = S.hDay;
     $('dNext').style.opacity = S.hDay >= T.ymd(Date.now()) ? '.3' : '1';
-    var kind = kindOf(), all = S.hTrips, box = $('daySum'), km = 0, mx = 0, zg = 0, zy = 0, zr = 0;
-    var idx = [];
-    all.forEach(function (x, i) { if (S.sel || x.label === kind) idx.push(i); });
-    idx.forEach(function (i) {
-      var x = all[i];
+    var list = S.hTrips, box = $('daySum'), km = 0, mx = 0, zg = 0, zy = 0, zr = 0, kk = 0, kp = 0;
+    list.forEach(function (x) {
       km += x.t.km; mx = Math.max(mx, x.t.max); zg += x.t.zg; zy += x.t.zy; zr += x.t.zr;
+      if (x.label === 'Kerja') kk += x.t.km; else kp += x.t.km;
     });
-    if (!idx.length) {
-      box.innerHTML = '<div class="rwHd"><b>' + esc(kind.toUpperCase()) + '</b>' + segHtml() + '</div>';
-      $('tripList').innerHTML = '<div class="empty">' + (all.length ? 'Tidak ada trip ' + kind + ' pada hari ini.<br>Trip jenis lain disembunyikan, ubah pilihan di atas untuk melihatnya.' : 'Belum ada trip pada hari ini.<br>Trip tercatat otomatis saat Anda berkendara dalam jadwal, atau saat perekaman manual menyala.') + '</div>';
+    if (!list.length) {
+      box.innerHTML = '';
+      $('tripList').innerHTML = '<div class="empty">Belum ada trip pada hari ini.<br>Trip tercatat otomatis saat Anda berkendara dalam jadwal, atau saat perekaman manual menyala.</div>';
       return;
     }
     var tot = zg + zy + zr || 1;
-    box.innerHTML = '<div class="rwHd"><b>' + esc(S.sel ? 'SEMUA TRIP' : kind.toUpperCase()) + '</b>' + segHtml() + '</div><div class="card"><div class="sum"><div><b>' + idx.length + '</b><small>trip</small></div><div><b>' + T.km1(km) + '</b><small>km</small></div><div><b style="color:' + zc(mx) + '">' + Math.round(mx) + '</b><small>maks km/j</small></div></div>' +
+    box.innerHTML = '<div class="card"><div class="sum"><div><b>' + list.length + '</b><small>trip</small></div><div><b>' + T.km1(km) + '</b><small>km</small></div><div><b style="color:' + zc(mx) + '">' + Math.round(mx) + '</b><small>maks km/j</small></div></div>' +
       '<div class="zbar"><div style="flex:' + zg / tot + ';background:var(--g)"></div><div style="flex:' + zy / tot + ';background:var(--y)"></div><div style="flex:' + zr / tot + ';background:var(--r)"></div></div>' +
-      '<div class="muted" style="margin-top:8px">Waktu bergerak: hijau ' + T.durText(zg) + ' · kuning ' + T.durText(zy) + ' · merah ' + T.durText(zr) + '<br><span id="dayClimb"></span></div></div>';
-    $('tripList').innerHTML = idx.map(function (i) {
-      var x = all[i], t = x.t;
+      '<div class="muted" style="margin-top:8px">Kerja ' + T.km1(kk) + ' km · Pribadi ' + T.km1(kp) + ' km<br>Waktu bergerak: hijau ' + T.durText(zg) + ' · kuning ' + T.durText(zy) + ' · merah ' + T.durText(zr) + '<br><span id="dayClimb"></span></div></div>';
+    $('tripList').innerHTML = list.map(function (x, i) {
+      var t = x.t;
       var isSel = S.sel && S.sel.indexOf(i) >= 0, dim = S.sel && !isSel && !(i === selLo() - 1 || i === selHi() + 1);
       return '<button class="trip' + (isSel ? ' sel' : '') + (dim ? ' dim' : '') + (S.mini && S.mini.i === i ? ' mapped' : '') + '" data-i="' + i + '"><div class="t1">' + (S.sel ? '<span class="cbx">' + (isSel ? '✓' : '') + '</span>' : '') + '<span class="tm">' + T.hm(t.start) + ' – ' + T.hm(t.end) + (t.open ? ' ●' : '') + '</span>' + (t.manual ? '<span class="chip m">manual</span>' : '') + '<span class="chip">' + esc(x.unit) + '</span>' + labelChip(x) + '<span class="pmap" data-pm="' + i + '">' + (S.mini && S.mini.i === i ? 'Tutup' : 'Peta') + '</span></div>' +
         '<div class="t2"><div><small>DURASI</small><b style="font-size:max(11px,calc(18px * var(--fs,1)))">' + T.durText(t.durSec) + '</b></div><div><small>MIN</small><b>' + Math.round(t.min) + '</b></div><div><small>MAKS</small><b style="color:' + zc(t.max) + '">' + Math.round(t.max) + '</b></div><div><small>KM</small><b>' + T.km1(t.km) + '</b></div></div><div class="clm" data-cl="' + i + '"></div></button>';
@@ -506,7 +515,7 @@
       var k = sb.getAttribute('data-k');
       if (k && k !== kindOf()) {
         S.settings.rwKind = k; saveSettings();
-        if (S.view === 'riwayat') { if (S.hMode === 'list') renderMonth(); else renderHistory(); }
+        if (S.view === 'riwayat' && S.hMode === 'list') renderMonth();
       }
       return;
     }
