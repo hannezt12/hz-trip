@@ -37,7 +37,6 @@
   HA.doMerge = doMerge;
   HA.shiftDay = shiftDay;
   HA.openTrip = openTrip;
-  HA.sumReset = function () { SUMC = {}; };
 
   // ---------- riwayat ----------
   function typeOf(u) { return (S.settings.unitType && S.settings.unitType[u]) || 'Kerja'; }
@@ -136,107 +135,142 @@
     var pj = HA.pjOf ? HA.pjOf(T.ymd(t.start), t) : null;
     return { t: t, unit: u, label: pj ? pj.label : typeOf(u), pj: pj ? pj.g.name : '', check: pj ? false : T.classify(S.settings.schedule, t.start) !== T.classify(S.settings.schedule, t.end - 1000), hist: o.hist || [] };
   }
-  // ---------- ringkasan 30 hari ----------
-  // Hasil hitung hari yang sudah lewat disimpan di memori. Titik mentah tetap utuh di berkas; yang disimpan hanya ringkasan.
-  // Tanda (sig) memuat splitSec, edit hari itu, trip tersembunyi, dan arsip; berubah salah satu -> dihitung ulang.
-  var SUMC = {};
+  // ---------- daftar Riwayat berwarna (v0.27.56): satu baris per hari, akordeon bulan dan tahun ----------
+  // Ringkasan hari lama disimpan di HP (localStorage) supaya daftar cepat. Titik mentah tetap utuh di berkas.
+  // Tanda (sig) memuat setelan label, edit hari itu, trip tersembunyi, dan arsip; berubah salah satu -> dihitung ulang.
+  var RWC = {}, RW = null, RWSIG = '', openA = {};
+  try { RWC = JSON.parse(localStorage.getItem('hzRwCache') || '{}') || {}; } catch (e) { RWC = {}; }
+  function rwSave() { try { localStorage.setItem('hzRwCache', JSON.stringify(RWC)); } catch (e) {} }
+  HA.sumReset = function () { RWC = {}; RWSIG = ''; rwSave(); };
+  function hash(str) { var h = 5381, i; for (i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function rwGlobalSig() {
+    try { RWSIG = hash(JSON.stringify([S.settings.unitType, S.settings.unitLog, S.settings.schedule, S.settings.units, S.ov.trips, S.ov.groups, 'a56'])); } catch (e) { RWSIG = String(Date.now()); }
+  }
   function sumSig(ymd) {
     var a = S.ov.arch && S.ov.arch[ymd];
-    return S.settings.splitSec + '|' + JSON.stringify(S.ov.days[ymd] || 0) + '|' + JSON.stringify((S.ov.hidden || []).filter(function (h) { return h.day === ymd; })) + '|' + (a ? JSON.stringify(a) : '');
+    return RWSIG + '|' + S.settings.splitSec + '|' + JSON.stringify(S.ov.days[ymd] || 0) + '|' + JSON.stringify((S.ov.hidden || []).filter(function (h) { return h.day === ymd; })) + '|' + (a ? JSON.stringify(a) : '');
   }
-  // HM = total waktu bergerak (kecepatan >= 5 km/j) khusus trip berlabel Kerja, dalam detik; null bila tidak ada trip Kerja
+  // HM satu trip = waktu bergerak (kecepatan >= 5 km/j, selang antar titik <= 10 dtk), dalam detik.
+  // Hari yang sudah dirampingkan (titik GPS dibuang) memakai waktu gerak yang tersimpan di arsip trip.
+  function hmOfTrip(t, pts, ymd) {
+    var arch = S.ov.arch && S.ov.arch[ymd], sec = 0, i, p, q, dt;
+    if (arch && arch[t.id] && t.movSec != null) return t.movSec;
+    for (i = 1; i < (pts || []).length; i++) {
+      p = pts[i]; q = pts[i - 1];
+      if (p.t < t.start || p.t > t.end || q.t < t.start) continue;
+      dt = (p.t - q.t) / 1000;
+      if (dt > 0 && dt <= 10 && Math.max(p.v, q.v) >= 5) sec += dt;
+    }
+    return sec;
+  }
   function hmKerja(tr, pts) {
     var sec = 0, nk = 0;
     (tr || []).forEach(function (t) {
       var v; try { v = tripView(t); } catch (e) { return; }
       if (!v || v.label !== 'Kerja') return;
-      nk++;
-      var i, p, q, dt;
-      for (i = 1; i < (pts || []).length; i++) {
-        p = pts[i]; q = pts[i - 1];
-        if (p.t < t.start || p.t > t.end || q.t < t.start) continue;
-        dt = (p.t - q.t) / 1000;
-        if (dt > 0 && dt <= 10 && Math.max(p.v, q.v) >= 5) sec += dt;
-      }
+      nk++; sec += hmOfTrip(t, pts, T.ymd(t.start));
     });
     return nk ? sec : null;
   }
   HA.hmKerja = hmKerja;
-  function hmTxt(sec) { return sec == null ? '–' : (Math.round(sec / 360) / 10).toFixed(1).replace('.', ','); }
-  function daySumm(ymd) {
-    var sig = sumSig(ymd), c = SUMC[ymd];
-    if (c && c.sig === sig && ymd !== T.ymd(Date.now())) return Promise.resolve(c.v);
+  function zero() { return { n: 0, km: 0, mx: 0, s: 0 }; }
+  function kindOf() { return S.settings.rwKind === 'Pribadi' ? 'Pribadi' : 'Kerja'; }
+  function dayAgg(ymd) {
+    var sig = sumSig(ymd), c = RWC[ymd];
+    if (c && c.sig === sig && ymd !== T.ymd(Date.now())) return Promise.resolve(c);
     return Plug.readDay({ date: ymd }).then(function (r) {
-      var res = detectDay(ymd, r.text);
-      var tr = edited(ymd, res);
-      var km = 0, mx = 0, ws = 0, ds = 0;
-      tr.forEach(function (t) { km += t.km; mx = Math.max(mx, t.max); ws += t.avg * t.durSec; ds += t.durSec; });
-      var hm = hmKerja(tr, res.points);
-      var v = { ymd: ymd, n: tr.length, km: km, max: mx, avg: ds ? ws / ds : 0, hm: hm, tr: tr, pts: res.points, sig: sig };
-      if (tr.length && ymd !== T.ymd(Date.now())) SUMC[ymd] = { sig: sig, v: { ymd: ymd, n: v.n, km: km, max: mx, avg: v.avg, hm: hm, tr: tr, sig: sig, climb: null } };
-      return v;
-    }).catch(function () { return { ymd: ymd, n: 0, km: 0, max: 0, avg: 0 }; });
+      var res = detectDay(ymd, r.text), tr = edited(ymd, res);
+      var a = { sig: sig, Kerja: zero(), Pribadi: zero() };
+      tr.forEach(function (t) {
+        var v; try { v = tripView(t); } catch (e) { return; }
+        var o = v.label === 'Kerja' ? a.Kerja : a.Pribadi;
+        o.n++; o.km += t.km; if (t.max > o.mx) o.mx = t.max; o.s += hmOfTrip(t, res.points, ymd);
+      });
+      if (ymd !== T.ymd(Date.now())) RWC[ymd] = a;
+      return a;
+    }).catch(function () { return { sig: '', Kerja: zero(), Pribadi: zero() }; });
   }
   var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  var HR3 = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-  function loadMonth() {
-    var list = [], now = new Date(), i;
-    for (i = 0; i < 30; i++) list.push(T.ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i).getTime()));
-    return Promise.all(list.map(daySumm)).then(function (rows) {
-      if (S.view !== 'riwayat' || S.hMode !== 'list') return;
-      var n = 0, km = 0, mx = 0, dd = 0;
-      rows.forEach(function (r) { n += r.n; km += r.km; mx = Math.max(mx, r.max); if (r.n) dd++; });
-      var html = (HA.pjHtml ? HA.pjHtml() : '') + '<div class="card"><div class="sum"><div><b>' + n + '</b><small>trip</small></div><div><b>' + T.km1(km) + '</b><small>km</small></div><div><b style="color:' + zc(mx) + '">' + Math.round(mx) + '</b><small>maks km/j</small></div></div>' +
-        '<div class="muted" style="margin-top:8px;text-align:center">30 hari terakhir · ' + dd + ' hari ada perjalanan</div></div>';
-      html += rows.map(function (r) {
-        var d = r.ymd.split('-'), dt = new Date(+d[0], +d[1] - 1, +d[2]);
-        var head = '<div class="md"><small>' + HR3[dt.getDay()] + '</small><b>' + (+d[2]) + ' ' + BLN[dt.getMonth()] + '</b></div>';
-        if (!r.n) return '<button class="mrow none" data-d="' + r.ymd + '">' + head + '<div class="mc"><b>–</b></div></button>';
-        return '<button class="mrow" data-d="' + r.ymd + '">' + head +
-          '<div class="mc"><small>MAKS</small><b style="color:' + zc(r.max) + '">' + Math.round(r.max) + '</b></div>' +
-          '<div class="mc"><small>RATA2</small><b>' + Math.round(r.avg) + '</b></div>' +
-          '<div class="mc"><small>KM</small><b>' + T.km1(r.km) + '</b></div>' +
-          '<div class="mc hm"><small>HM</small><b>' + hmTxt(r.hm) + '</b></div>' +
-          '<div class="mt">' + r.n + ' trip</div></button>';
-      }).join('');
-      $('monthView').innerHTML = html;
-      fillMonthClimb(rows);
-    });
+  function fmt1(v) { return (v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function newO() { return { n: 0, km: 0, s: 0, mx: 0 }; }
+  function addO(o, t) { o.n += t.n; o.km += t.km; o.s += t.s; if (t.mx > o.mx) o.mx = t.mx; }
+  // MAX, AVG (= KM total : HM total), HM, KM, TRIP
+  function cols(o) {
+    var hm = o.s / 3600, km = o.km, avg = hm > 0 ? km / hm : 0;
+    if (o.mx > 0 && avg > o.mx) avg = o.mx;
+    function c(l, v) { return '<div><i>' + l + '</i><b>' + v + '</b></div>'; }
+    return '<div class="rwG">' + c('MAX', Math.round(o.mx)) + c('AVG', Math.round(avg)) + c('HM', fmt1(hm)) + c('KM', fmt1(km)) + c('TRIP', o.n) + '</div>';
   }
-  // total naik per hari di daftar 30 hari (dihitung di latar belakang dari data ketinggian)
-  function fillMonthClimb(rows) {
-    var days = rows.filter(function (r) { return r.n; }), i = 0, stop = false;
-    function show(r, tot) {
-      var el = document.querySelector('#monthView .mrow[data-d="' + r.ymd + '"] .mt');
-      if (el) el.textContent = r.n + ' trip · ▲ ' + Math.round(tot) + ' m';
-    }
-    function nx() {
-      if (i >= days.length || stop || S.view !== 'riwayat' || S.hMode !== 'list') return;
-      var r = days[i++];
-      if (r.climb != null) { show(r, r.climb); nx(); return; }
-      var pp = r.pts ? Promise.resolve(r.pts) : Plug.readDay({ date: r.ymd }).then(function (x) { return detectDay(r.ymd, x.text).points; }).catch(function () { return null; });
-      pp.then(function (pts) {
-        if (!pts) { nx(); return; }
-        var tot = 0, got = 0, items = r.tr.map(function (t) { return { t: t, pts: pts }; });
-        return climbSeq(items, function (it, c) { tot += c.up; got++; }).then(function () {
-          if (got < items.length) { if (!got) stop = true; }
-          if (got) {
-            show(r, tot);
-            if (got === items.length) { r.climb = tot; var c = SUMC[r.ymd]; if (c && c.sig === r.sig) c.v.climb = tot; }
-          }
-          nx();
+  function segHtml() {
+    var k = kindOf();
+    return '<div class="seg rwSeg"><button data-k="Kerja"' + (k === 'Kerja' ? ' class="on"' : '') + '>Kerja</button><button data-k="Pribadi"' + (k === 'Pribadi' ? ' class="on"' : '') + '>Pribadi</button></div>';
+  }
+  function rwAcc(id, big, small, o, body, yr) {
+    var op = !!openA[id];
+    return '<div class="rwAcc' + (op ? ' open' : '') + '" data-a="' + id + '"><button type="button" class="rwAccb" data-a="' + id + '"><div class="rwRt"><big' + (yr ? ' class="yr"' : '') + '>' + big + '</big>' + (small ? '<small>' + small + '</small>' : '') + '</div>' + cols(o) + '<i>▾</i></button><div class="rwBody" style="display:' + (op ? 'block' : 'none') + '">' + body + '</div></div>';
+  }
+  function renderMonth() {
+    if (!RW || S.view !== 'riwayat' || S.hMode !== 'list') return;
+    var k = kindOf(), tk = T.ymd(Date.now()), ym0 = tk.slice(0, 7), y0 = tk.slice(0, 4);
+    var mon = {}, yr = {}, cur = '', any = false;
+    RW.forEach(function (d) {
+      var o = d.a[k];
+      if (!o.n) return;
+      any = true;
+      var ym = d.ymd.slice(0, 7), y = d.ymd.slice(0, 4), p = d.ymd.split('-');
+      var wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+      var row = '<button type="button" class="mrow" data-d="' + d.ymd + '"><div class="rwRt w' + wd + '"><big>' + p[2] + '</big><small>' + p[1] + '-' + p[0].slice(2) + '</small></div>' + cols(o) + '</button>';
+      if (ym >= ym0) { cur += row; return; }
+      var m = mon[ym] || (mon[ym] = { o: newO(), h: '' }); addO(m.o, o); m.h += row;
+      var yy = yr[y] || (yr[y] = { o: newO(), ms: {} }); addO(yy.o, o); yy.ms[ym] = m;
+    });
+    var h = (HA.pjHtml ? HA.pjHtml() : '') + '<div class="rwHd"><b>TRIP</b>' + segHtml() + '</div>' + cur;
+    Object.keys(mon).sort().reverse().forEach(function (ym) { if (ym.slice(0, 4) === y0) h += rwAcc('m' + ym, ym.slice(5, 7), ym.slice(0, 4), mon[ym].o, mon[ym].h); });
+    Object.keys(yr).sort().reverse().forEach(function (y) {
+      if (y === y0) return;
+      var b = '';
+      Object.keys(yr[y].ms).sort().reverse().forEach(function (ym) { var m = yr[y].ms[ym]; b += rwAcc('m' + ym, ym.slice(5, 7), ym.slice(0, 4), m.o, m.h); });
+      h += rwAcc('y' + y, y, '', yr[y].o, b, true);
+    });
+    if (!any) h += '<div class="rwEmpty">Belum ada trip ' + k + '.</div>';
+    $('monthView').innerHTML = h;
+  }
+  var rwBusy = 0;
+  function loadMonth() {
+    var tok = ++rwBusy;
+    rwGlobalSig();
+    return Plug.listDays().then(function (r) {
+      var ds = (r.days || []).slice(), tk = T.ymd(Date.now());
+      Object.keys(S.ov.arch || {}).forEach(function (d) { if (ds.indexOf(d) < 0) ds.push(d); });
+      if (ds.indexOf(tk) < 0) ds.push(tk);
+      ds = ds.filter(function (d, i) { return ds.indexOf(d) === i; }).sort().reverse();
+      var out = [], i = 0, N = ds.length;
+      function nextChunk() {
+        if (tok !== rwBusy || S.view !== 'riwayat' || S.hMode !== 'list') { rwSave(); return; }
+        if (i >= N) { RW = out; rwSave(); renderMonth(); return; }
+        var part = ds.slice(i, i + 6);
+        i += 6;
+        return Promise.all(part.map(function (d) { return dayAgg(d).then(function (a) { return { ymd: d, a: a }; }); })).then(function (rows) {
+          out = out.concat(rows);
+          if (N > 12 && !RW) { var el = $('monthView'); if (el && !el.querySelector('.rwSeg')) el.innerHTML = '<div class="empty">Menghitung… ' + Math.min(i, N) + ' / ' + N + ' hari</div>'; }
+          return nextChunk();
         });
-      });
-    }
-    nx();
+      }
+      return nextChunk();
+    }).catch(function () { if (tok === rwBusy) { RW = []; renderMonth(); } });
   }
   function fillDayClimb() {
-    var day = S.hDay, items = S.hTrips.map(function (x) { return { t: x.t, pts: S.hPts }; });
+    var day = S.hDay, kind = kindOf(), tot = 0, got = 0;
+    var items = S.hTrips.map(function (x) { return { t: x.t, pts: S.hPts, x: x }; });
     items.forEach(function (it, i) {
+      if (!S.sel && it.x.label !== kind) return;
       climbOfTrip(it.t, it.pts).then(function (c) {
         if (!c || day !== S.hDay) return;
         var el = document.querySelector('#tripList [data-cl="' + i + '"]');
         if (el) el.textContent = '▲ naik ' + c.up + ' m · ▼ turun ' + c.down + ' m · ' + c.min + '–' + c.max + ' m';
+        tot += c.up; got++;
+        var te = $('dayClimb');
+        if (te) te.textContent = '▲ naik ' + Math.round(tot) + ' m (total hari ini)';
       });
     });
   }
@@ -268,22 +302,24 @@
     $('dLabel').textContent = T.dateLong(S.hDay);
     $('dPick').value = S.hDay;
     $('dNext').style.opacity = S.hDay >= T.ymd(Date.now()) ? '.3' : '1';
-    var list = S.hTrips, box = $('daySum'), km = 0, mx = 0, zg = 0, zy = 0, zr = 0, kk = 0, kp = 0;
-    list.forEach(function (x) {
+    var kind = kindOf(), all = S.hTrips, box = $('daySum'), km = 0, mx = 0, zg = 0, zy = 0, zr = 0;
+    var idx = [];
+    all.forEach(function (x, i) { if (S.sel || x.label === kind) idx.push(i); });
+    idx.forEach(function (i) {
+      var x = all[i];
       km += x.t.km; mx = Math.max(mx, x.t.max); zg += x.t.zg; zy += x.t.zy; zr += x.t.zr;
-      if (x.label === 'Kerja') kk += x.t.km; else kp += x.t.km;
     });
-    if (!list.length) {
-      box.innerHTML = '';
-      $('tripList').innerHTML = '<div class="empty">Belum ada trip pada hari ini.<br>Trip tercatat otomatis saat Anda berkendara dalam jadwal, atau saat perekaman manual menyala.</div>';
+    if (!idx.length) {
+      box.innerHTML = '<div class="rwHd"><b>' + esc(kind.toUpperCase()) + '</b>' + segHtml() + '</div>';
+      $('tripList').innerHTML = '<div class="empty">' + (all.length ? 'Tidak ada trip ' + kind + ' pada hari ini.<br>Trip jenis lain disembunyikan, ubah pilihan di atas untuk melihatnya.' : 'Belum ada trip pada hari ini.<br>Trip tercatat otomatis saat Anda berkendara dalam jadwal, atau saat perekaman manual menyala.') + '</div>';
       return;
     }
     var tot = zg + zy + zr || 1;
-    box.innerHTML = '<div class="card"><div class="sum"><div><b>' + list.length + '</b><small>trip</small></div><div><b>' + T.km1(km) + '</b><small>km</small></div><div><b style="color:' + zc(mx) + '">' + Math.round(mx) + '</b><small>maks km/j</small></div></div>' +
+    box.innerHTML = '<div class="rwHd"><b>' + esc(S.sel ? 'SEMUA TRIP' : kind.toUpperCase()) + '</b>' + segHtml() + '</div><div class="card"><div class="sum"><div><b>' + idx.length + '</b><small>trip</small></div><div><b>' + T.km1(km) + '</b><small>km</small></div><div><b style="color:' + zc(mx) + '">' + Math.round(mx) + '</b><small>maks km/j</small></div></div>' +
       '<div class="zbar"><div style="flex:' + zg / tot + ';background:var(--g)"></div><div style="flex:' + zy / tot + ';background:var(--y)"></div><div style="flex:' + zr / tot + ';background:var(--r)"></div></div>' +
-      '<div class="muted" style="margin-top:8px">Kerja ' + T.km1(kk) + ' km · Pribadi ' + T.km1(kp) + ' km<br>Waktu bergerak: hijau ' + T.durText(zg) + ' · kuning ' + T.durText(zy) + ' · merah ' + T.durText(zr) + '</div></div>';
-    $('tripList').innerHTML = list.map(function (x, i) {
-      var t = x.t;
+      '<div class="muted" style="margin-top:8px">Waktu bergerak: hijau ' + T.durText(zg) + ' · kuning ' + T.durText(zy) + ' · merah ' + T.durText(zr) + '<br><span id="dayClimb"></span></div></div>';
+    $('tripList').innerHTML = idx.map(function (i) {
+      var x = all[i], t = x.t;
       var isSel = S.sel && S.sel.indexOf(i) >= 0, dim = S.sel && !isSel && !(i === selLo() - 1 || i === selHi() + 1);
       return '<button class="trip' + (isSel ? ' sel' : '') + (dim ? ' dim' : '') + (S.mini && S.mini.i === i ? ' mapped' : '') + '" data-i="' + i + '"><div class="t1">' + (S.sel ? '<span class="cbx">' + (isSel ? '✓' : '') + '</span>' : '') + '<span class="tm">' + T.hm(t.start) + ' – ' + T.hm(t.end) + (t.open ? ' ●' : '') + '</span>' + (t.manual ? '<span class="chip m">manual</span>' : '') + '<span class="chip">' + esc(x.unit) + '</span>' + labelChip(x) + '<span class="pmap" data-pm="' + i + '">' + (S.mini && S.mini.i === i ? 'Tutup' : 'Peta') + '</span></div>' +
         '<div class="t2"><div><small>DURASI</small><b style="font-size:max(11px,calc(18px * var(--fs,1)))">' + T.durText(t.durSec) + '</b></div><div><small>MIN</small><b>' + Math.round(t.min) + '</b></div><div><small>MAKS</small><b style="color:' + zc(t.max) + '">' + Math.round(t.max) + '</b></div><div><small>KM</small><b>' + T.km1(t.km) + '</b></div></div><div class="clm" data-cl="' + i + '"></div></button>';
@@ -460,4 +496,26 @@
     afterEdit(-1);
     toast('Potongan / gabungan dibatalkan');
   }
+
+  // pilihan Kerja | Pribadi (daftar dan rincian hari) dan akordeon bulan/tahun
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var sb = t.closest('.rwSeg button');
+    if (sb) {
+      var k = sb.getAttribute('data-k');
+      if (k && k !== kindOf()) {
+        S.settings.rwKind = k; saveSettings();
+        if (S.view === 'riwayat') { if (S.hMode === 'list') renderMonth(); else renderHistory(); }
+      }
+      return;
+    }
+    var ab = t.closest('.rwAccb');
+    if (ab) {
+      var id = ab.getAttribute('data-a'), box = ab.parentNode;
+      openA[id] = !openA[id];
+      box.className = 'rwAcc' + (openA[id] ? ' open' : '');
+      box.querySelector('.rwBody').style.display = openA[id] ? 'block' : 'none';
+    }
+  });
 })();
