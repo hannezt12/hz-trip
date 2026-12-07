@@ -507,7 +507,7 @@
     var a = b.getAttribute('data-a'), m = selId && find(selId); if (!m) return;
     var nm = lab(m), la = (+m.lat).toFixed(6), lo = (+m.lng).toFixed(6);
     if (a === 'copy') { var t = la + ', ' + lo; try { navigator.clipboard.writeText(t).then(function () { toast('Koordinat disalin: ' + t); }, function () { toast(t); }); } catch (x) { toast(t); } }
-    else if (a === 'ps') { psOpen = psOpen === m.id ? null : m.id; renderCard(); }
+    else if (a === 'ps') { psOpen = psOpen === m.id ? null : m.id; setTimeout(renderCard, 0); }
     else if (a === 'nav') openIntent('google.navigation:q=' + la + ',' + lo + '&mode=d', 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + lo + '&travelmode=driving');
     else if (a === 'maps') openIntent('geo:' + la + ',' + lo + '?q=' + la + ',' + lo + '(' + encodeURIComponent(nm) + ')', 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + lo);
     else if (a === 'del') {
