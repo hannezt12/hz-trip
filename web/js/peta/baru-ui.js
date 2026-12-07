@@ -31,6 +31,7 @@
     if (HA.DM && HA.DM.sync) HA.DM.sync();
   }
 
+  function brg(a, b) { var r = Math.PI / 180, f1 = a[0] * r, f2 = b[0] * r, dl = (b[1] - a[1]) * r, y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl); return (Math.round(Math.atan2(y, x) / r) + 360) % 360; }
   function fmtLen(m) { return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2).replace('.', ',') + ' km'; }
   function fmtArea(m) { return m < 10000 ? Math.round(m) + ' m²' : (m / 10000).toFixed(2).replace('.', ',') + ' ha'; }
   function flat(pts, closed) {
@@ -98,7 +99,7 @@
         if (pts.length > 2) s += ' · ' + fmtArea(flat(pts, true).area);
         t.textContent = pts.length < 3 ? s + ' · ketuk minimal 3 titik' : s + ' · geser titik bila perlu';
       } else {
-        t.textContent = pts.length < 2 ? NAMES[type] + ' · ketuk ' + (pts.length ? 'titik kedua' : 'titik pertama') : NAMES[type] + ' · ' + fmtLen(flat(pts, false).len) + ' · geser titik bila perlu';
+        t.textContent = pts.length < 2 ? NAMES[type] + ' · ketuk ' + (pts.length ? 'titik kedua' : 'titik pertama') : NAMES[type] + ' · ' + fmtLen(flat(pts, false).len) + (pts.length === 2 ? ' · ' + brg(pts[0], pts[1]) + '°' : '') + ' · geser titik bila perlu';
       }
     }
     function end() { HA.map._lakeDraw = null; HA.map.removeLayer(g); if (gg) { HA.map.removeLayer(gg); gg = null; } HA.mkGuide = null; bar.remove(); }
@@ -323,7 +324,7 @@
         used.forEach(function (u) { if (Math.abs(u.x - q.x) < 56 && Math.abs(u.y - q.y) < 20) ok = false; });
         if (!ok) continue; used.push(q);
         var m = flat([a, b], false).len, ll = map.containerPointToLatLng(q);
-        L.marker(ll, { interactive: false, keyboard: false, zIndexOffset: 700, icon: L.divIcon({ className: '', html: '<div class="ukSl">' + segTxt(m) + '</div>', iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(g);
+        L.marker(ll, { interactive: false, keyboard: false, zIndexOffset: 700, icon: L.divIcon({ className: '', html: '<div class="ukSl">' + segTxt(m) + ' · ' + brg(a, b) + '°</div>', iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(g);
       }
     }
     function setClosed(c) { var was = !!closed; closed = c; if (c && !was) toast('Poligon tertutup. Tekan Simpan'); }

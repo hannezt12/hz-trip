@@ -78,6 +78,7 @@
       '<label class="ukDt" style="display:block">Nama panggilan (2-8 huruf, tanpa spasi)<input type="text" id="pfP" maxlength="8" autocomplete="off" value="' + esc(p.pan || '') + '" style="width:100%"></label>' +
       '<label class="ukDt" style="display:block">Nama lengkap<input type="text" id="pfL" maxlength="40" autocomplete="off" value="' + esc(p.leng || '') + '" style="width:100%"></label>' +
       '<label class="ukDt" style="display:block">NIP (4 atau 6 angka)<input type="text" id="pfN" inputmode="numeric" maxlength="6" autocomplete="off" value="' + esc(p.nip || '') + '" style="width:100%"></label>' +
+      '<div class="muted" style="margin:6px 0;font-size:.8125rem">Titik dari peta dan titik yang Anda teruskan membawa perkiraan lokasi Anda saat mengirim (sekitar 100 m).</div>' +
       '<div class="muted" id="pfM" style="margin:6px 0;color:var(--bad,#e66)"></div>' +
       '<div class="row" style="margin-top:8px;gap:8px"><button class="btn" id="pfC" style="flex:1;height:50px">Batal</button><button class="btn pri" id="pfS" style="flex:1;height:50px">Simpan</button></div>');
     $('pfX').onclick = $('pfC').onclick = function () { closeSheet(); };
@@ -101,10 +102,54 @@
     c[dayKey(t)] = n; ks = Object.keys(c).sort(); while (ks.length > 14) delete c[ks.shift()];
   }
 
+  // ---------- perkiraan lokasi pembuat (v0.27.61): jarak km (1 desimal) dan azimut dari titik tanda menuju pembuat ----------
+  function bearingDeg(la1, lo1, la2, lo2) {
+    var r = Math.PI / 180, f1 = la1 * r, f2 = la2 * r, dl = (lo2 - lo1) * r;
+    var y = Math.sin(dl) * Math.cos(f2), x = Math.cos(f1) * Math.sin(f2) - Math.sin(f1) * Math.cos(f2) * Math.cos(dl);
+    return (Math.round(Math.atan2(y, x) / r) + 360) % 360;
+  }
+  function distKm(la1, lo1, la2, lo2) {
+    var r = Math.PI / 180, dp = (la2 - la1) * r, dl = (lo2 - lo1) * r, a = Math.sin(dp / 2) * Math.sin(dp / 2) + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  // aturan My Trip (Balasan13): k < 100 m = 0 tanpa azimut; k 1 desimal; u 0-120 detik
+  function cleanPs(x) {
+    if (!x || typeof x !== 'object') return null;
+    var k = +x.k, a = +x.a, u = +x.u;
+    if (!isFinite(k) || k < 0 || k > 20000) return null;
+    var r = { k: Math.round(k * 10) / 10, u: (isFinite(u) && u >= 0) ? Math.min(Math.round(u), 120) : 0 };
+    if (r.k > 0 && isFinite(a)) r.a = ((Math.round(a) % 360) + 360) % 360;
+    return r;
+  }
+  function calcPs(m, c) {
+    var dm = distKm(m.lat, m.lng, c.lat, c.lng) * 1000, km = dm < 100 ? 0 : Math.round(dm / 100) / 10, o = { k: km, u: Math.max(0, Math.min(120, Math.round(c.u || 0))) };
+    if (km > 0) o.a = bearingDeg(m.lat, m.lng, c.lat, c.lng);
+    return o;
+  }
+  function fmtKm(k) { var p = (+k).toFixed(1).split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1]; }
+  // tiga lapis: pembuat (ps), peneruskan (fw.s.ps), sumber (fw.r.ps); sumber yang sama dengan pembuat tidak ditulis dua kali
+  function psLines(m) {
+    var o = [];
+    function ln(lbl, who, ps) { if (!ps) return; o.push(lbl + ' (' + aw(who || '') + '): ' + (ps.k > 0 ? fmtKm(ps.k) + ' km' + (ps.a != null ? ' · ' + ps.a + '°' : '') : 'di sekitar titik (kurang dari 100 m)')); }
+    ln('Pembuat', m.pan, m.ps);
+    if (m.fwS) ln('Peneruskan', m.fwS.pan, m.fwS.ps);
+    if (m.fwR && m.fwR.nip !== m.nip) ln('Sumber', m.fwR.pan, m.fwR.ps);
+    return o;
+  }
+  // posisi pembuat saat mengirim: dari titik GPS terbaru (maks 120 detik), bila tidak ada baru minta lokasi (maks 5 detik); gagal = kosong
+  function posNow(cb) {
+    var now = Date.now(), lc = HA.map && HA.map._loc, done = false;
+    if (lc && lc.pos && lc.fixT && now - lc.fixT <= 120000) { cb({ lat: +lc.pos[0], lng: +lc.pos[1], u: Math.round((now - lc.fixT) / 1000) }); return; }
+    if (S.mode === 'rekam' && S.live && S.live.t && now - S.live.t <= 120000 && HA.SP && HA.SP.cur) { cb({ lat: +HA.SP.cur[0], lng: +HA.SP.cur[1], u: Math.round((now - S.live.t) / 1000) }); return; }
+    function fin(c) { if (done) return; done = true; cb(c); }
+    setTimeout(function () { fin(null); }, 5000);
+    locate(function (c) { fin(+c.mock === 1 ? null : { lat: +c.lat, lng: +c.lng, u: 0 }); }, function () { fin(null); });
+  }
   // ---------- berkas KML (format My Trip fmt 2) ----------
   function payload(m, fw) {
     var x = { v: 2, app: 'HZ Trip', id: m.id, t: m.t, lat: +(+m.lat).toFixed(6), lng: +(+m.lng).toFixed(6), acc: Math.round(m.acc || 0), sumber: m.src, nama_titik: m.nt || '', panggilan: m.pan, lengkap: m.leng, nip: m.nip, seri: m.model || '', dev: m.dev || '', catatan: String(m.cat || '').slice(0, 200), blok: String(m.blok || '').slice(0, 60), mock: m.mock ? 1 : 0 };
     if (m.at) x.at = m.at;
+    var cps = cleanPs(m.ps); if (cps) x.ps = cps;
     if (fw) x.fw = fw;
     return x;
   }
@@ -132,6 +177,7 @@
           '<div class="tbR"><span>Nama titik</span><b>' + esc(nm) + '</b></div>' +
           '<div class="tbR"><span>Tanggal dan jam</span><b class="s">' + dt(now) + '</b></div>' +
           '<div class="muted" style="margin:2px 0 8px">' + (+lat).toFixed(6) + ', ' + (+lng).toFixed(6) + (bk ? ' · Blok ' + esc(bk) : '') + '</div>' +
+          '<div class="muted" style="font-size:.8125rem;margin:0 0 8px">Titik dari peta membawa perkiraan lokasi Anda saat mengirim (sekitar 100 m).</div>' +
           '<label class="ukDt" style="display:block">Catatan<textarea id="tbNote" maxlength="200" rows="3" placeholder="Instruksi atau keterangan (boleh kosong)" class="tbTa"></textarea></label>' +
           '<div class="row" style="margin-top:12px;gap:8px"><button class="btn" id="tbNo" aria-label="Batal" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="btn" id="tbOk" aria-label="Simpan" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button><button class="btn pri" id="tbSd" aria-label="Simpan dan kirim" style="flex:1;height:50px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-5 4-8 10-8h4"/><path d="M14 4l4 4-4 4"/></svg></button></div>');
         $('tbNo').onclick = closeSheet;
@@ -190,6 +236,10 @@
     });
   }
   function kirim(m, first) {
+    if (m.own && m.src === 'peta') { posNow(function (c) { if (c) { m.ps = calcPs(m, c); save(); } kirim2(m, first); }); return; }
+    kirim2(m, first);
+  }
+  function kirim2(m, first) {
     kml(m).then(function (text) {
       var r = HA.saveFile(fname(m, m.nt && /^[A-Z]{2}\.\d\.\d+$/.test(m.nt)), HA.textB64(text), MIME);
       var ok = function () { m.status = 'terkirim'; save(); draw(); if (first) select(m.id, false); };
@@ -249,7 +299,9 @@
   function isTitik(text) { return /name="jenis"/.test(text) && /<value>titik<\/value>/.test(text) && /name="nip"/.test(text); }
   function fwInfo(x) {
     if (!x || typeof x !== 'object') return null;
-    return { pan: String(x.pg || '').slice(0, 20), leng: String(x.nl || '').slice(0, 40), nip: String(x.ni || '').slice(0, 6), seri: String(x.sp || '').slice(0, 30), dev: String(x.dev || '').slice(0, 40), at: +x.at || 0, hp: String(x.hp || '').slice(0, 20), hl: String(x.hl || '').slice(0, 40), hn: String(x.hn || '').slice(0, 6) };
+    var o = { pan: String(x.pg || '').slice(0, 20), leng: String(x.nl || '').slice(0, 40), nip: String(x.ni || '').slice(0, 6), seri: String(x.sp || '').slice(0, 30), dev: String(x.dev || '').slice(0, 40), at: +x.at || 0, hp: String(x.hp || '').slice(0, 20), hl: String(x.hl || '').slice(0, 40), hn: String(x.hn || '').slice(0, 6) };
+    var cp = cleanPs(x.ps); if (cp) o.ps = cp;
+    return o;
   }
   function parse(text) {
     var out = [];
@@ -279,6 +331,7 @@
             m.nip = String(p.nip).slice(0, 6); m.model = String(p.seri || '').slice(0, 30); m.dev = String(p.dev || '').slice(0, 40);
             m.cat = String(p.catatan || '').slice(0, 300); m.blok = String(p.blok || '').slice(0, 60); m.mock = +p.mock === 1 ? 1 : 0;
             m.at = +p.at || 0;
+            var cp = cleanPs(p.ps); if (cp) m.ps = cp;
             if (p.fw && typeof p.fw === 'object') { m.fwS = fwInfo(p.fw.s); m.fwR = fwInfo(p.fw.r); }
           }
           return m;
@@ -398,6 +451,7 @@
     return s + (m.fwd ? ' · sudah diteruskan' : '');
   }
   function ll6(m) { return (+m.lat).toFixed(6) + ', ' + (+m.lng).toFixed(6); }
+  var psOpen = null;
   function renderCard() {
     if (!ensureUi()) return;
     var m = selId && find(selId);
@@ -408,7 +462,8 @@
       h += idBlock('PENGIRIM', whoView(m), false);
       var se = m.skey && pg(m.skey); if (se) h += idBlock('SUMBER', peerView(se), true);
     }
-    h += '<div class="mc2">' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + dt(m.t) + '</div>';
+    h += '<div class="mc2">' + (m.src === 'peta' ? 'Ditandai di peta' : 'Akurasi <b class="' + accCls(m.acc) + '">±' + m.acc + ' m</b>') + ' · ' + (psLines(m).length ? '<button class="psb" data-a="ps" aria-expanded="' + (psOpen === m.id) + '">' + dt(m.t) + (psOpen === m.id ? ' ▴' : ' ▾') + '</button>' : dt(m.t)) + '</div>';
+    if (psOpen === m.id && psLines(m).length) h += '<div class="mc2 psd">' + psLines(m).map(function (t) { return '<div>' + esc(t) + '</div>'; }).join('') + '<small>dari titik ini menuju pengirim</small></div>';
     if (m.blok) h += '<div class="mc2">Blok ' + esc(m.blok) + '</div>';
     h += '<div class="mc2">' + esc(statusFull(m)) + '</div>';
     if (m.flag) h += '<div class="mcwarn r">' + esc(FLAGTXT[m.flag] || 'Data tidak cocok') + '</div>';
@@ -452,6 +507,7 @@
     var a = b.getAttribute('data-a'), m = selId && find(selId); if (!m) return;
     var nm = lab(m), la = (+m.lat).toFixed(6), lo = (+m.lng).toFixed(6);
     if (a === 'copy') { var t = la + ', ' + lo; try { navigator.clipboard.writeText(t).then(function () { toast('Koordinat disalin: ' + t); }, function () { toast(t); }); } catch (x) { toast(t); } }
+    else if (a === 'ps') { psOpen = psOpen === m.id ? null : m.id; renderCard(); }
     else if (a === 'nav') openIntent('google.navigation:q=' + la + ',' + lo + '&mode=d', 'https://www.google.com/maps/dir/?api=1&destination=' + la + ',' + lo + '&travelmode=driving');
     else if (a === 'maps') openIntent('geo:' + la + ',' + lo + '?q=' + la + ',' + lo + '(' + encodeURIComponent(nm) + ')', 'https://www.google.com/maps/search/?api=1&query=' + la + ',' + lo);
     else if (a === 'del') {
@@ -471,10 +527,15 @@
         if (pe) r = { pg: lastOf(pe.h.p), nl: lastOf(pe.h.l), ni: lastOf(pe.h.n), sp: lastOf(pe.h.s), dev: pe.dev || '', at: pe.at || 0, hp: prevOf(pe.h.p), hl: prevOf(pe.h.l), hn: prevOf(pe.h.n) };
         else r = { pg: m.pan, nl: m.leng, ni: m.nip, sp: m.model || '', dev: m.dev || '', at: m.at || 0, hp: '', hl: '', hn: '' };
         var fw = { s: { pg: p.pan, nl: p.leng, ni: p.nip, sp: DEV.seri, dev: DEV.dev, at: p.at || 0 }, r: r };
+        var rps = (m.fwS ? m.fwS.ps : m.ps) || null; if (rps) fw.r.ps = rps;
+        toast('Meneruskan titik ikut membawa perkiraan lokasi Anda (sekitar 100 m)', 4000);
+        posNow(function (c) {
+        if (c) fw.s.ps = calcPs(m, c);
         kml(m, fw).then(function (text) {
           var res = HA.saveFile(fname(m, !!(m.nt && /^[A-Z]{2}\.\d\.\d+$/.test(m.nt))), HA.textB64(text), MIME);
           var ok = function () { m.fwd = true; save(); ui(); };
           if (res && res.then) res.then(ok, function () { toast('Belum diteruskan. Ketuk lagi untuk mengulang.'); }); else ok();
+        });
         });
       });
     });

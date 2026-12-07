@@ -88,6 +88,9 @@
         return r ? r.blob : null;
       }).catch(function () { return null; });
     }
+    function has(k) { return tx('readonly', function (st) { return st.count(k); }).then(function (n) { return n > 0; }).catch(function () { return false; }); }
+    // kepingan zoom 11 ke bawah dilindungi dari pembersihan (jarang berubah, sedikit)
+    function lowTile(k) { var m = /World_Imagery\/MapServer\/tile\/(\d+)\//.exec(k) || /tile\.openstreetmap\.org\/(\d+)\//.exec(k); return !!m && +m[1] <= 11; }
     function stats() {
       return open().then(function (db) {
         return new Promise(function (res) {
@@ -108,7 +111,7 @@
             var all = [], sum = 0, rq = db.transaction('tiles', 'readonly').objectStore('tiles').openCursor();
             rq.onsuccess = function () {
               var d = rq.result;
-              if (d) { var v = d.value; all.push({ k: v.k, t: Math.max(v.t || 0, use[v.k] || 0), s: v.size || 0 }); sum += v.size || 0; d.continue(); return; }
+              if (d) { var v = d.value; if (!lowTile(v.k)) all.push({ k: v.k, t: Math.max(v.t || 0, use[v.k] || 0), s: v.size || 0 }); sum += v.size || 0; d.continue(); return; }
               total = sum;
               if (sum <= CAP) { res(); return; }
               all.sort(function (x, y) { return x.t - y.t; });
@@ -131,7 +134,7 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     document.addEventListener('visibilitychange', function () { if (document.hidden) flushHits(); });
     setTimeout(function () { stats().then(function () { if (total > capMB * 1048576) prune(); }); }, 4000);
-    return { get: get, put: put, stats: stats, clear: clear, setCap: setCap, cap: function () { return capMB; } };
+    return { get: get, has: has, put: put, stats: stats, clear: clear, setCap: setCap, cap: function () { return capMB; } };
   })();
 
   if (window.HzDem) HzDem.setStore(HA.TC);
@@ -282,7 +285,7 @@
     { g: '' },
     { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
     { g: '' },
-    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.60'; } }
+    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.62'; } }
   ];
   // Versi simpanan master: pilih master dulu (bila lebih dari satu), lalu buka daftar versinya
   HA.vmPick = function () {

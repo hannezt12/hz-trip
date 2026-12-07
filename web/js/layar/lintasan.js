@@ -239,7 +239,6 @@
   // v0.27.60 efek melayang: naik (zoom keluar), meluncur, turun ke lokasi. Lama 2-6 detik menurut jarak; dekat = zoom halus saja
   function flyDone(m, st) {
     if (!st.flying) return; st.flying = false; clearTimeout(st.flyT);
-    if (m._base && st.tOpt) { m._base.options.updateWhenZooming = st.tOpt.uz; m._base.options.updateInterval = st.tOpt.ui; st.tOpt = null; }
     if (st.follow && st.pos) { try { m.panTo(st.pos, { animate: true, duration: 0.4 }); } catch (e) {} }
   }
   function flyHere(m, st, ll) {
@@ -249,7 +248,7 @@
     if (typeof m.flyTo !== 'function' || (d < 50 && dz < 1)) { m.setView(ll, z, { animate: true, duration: 1 }); return; }
     var dur = Math.min(6, Math.max(2, 2 + 1.6 * Math.log(1 + d / 300) / Math.LN10 + dz * 0.15));
     st.flying = true;
-    if (m._base) { st.tOpt = { uz: m._base.options.updateWhenZooming, ui: m._base.options.updateInterval }; m._base.options.updateWhenZooming = false; m._base.options.updateInterval = 250; }
+    if (HA.PA) { var cc = m.getCenter(); HA.PA.fly([cc.lat, cc.lng], ll); }
     m.once('moveend', function () { flyDone(m, st); });
     clearTimeout(st.flyT); st.flyT = setTimeout(function () { flyDone(m, st); }, dur * 1000 + 800);
     m.flyTo(ll, z, { animate: true, duration: dur, easeLinearity: 0.25 });

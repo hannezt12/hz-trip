@@ -1403,3 +1403,8 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .tbR b{font-family:var(--cond,inherit);font-size:1.5rem;color:var(--tx)}
 .tbR b.s{font-size:1.125rem}
 .tbTa{width:100%;min-height:4.5rem;border-radius:0.75rem;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:0.6rem 0.75rem;font:inherit;font-size:1rem;resize:none;margin-top:0.25rem}
+.psb{background:none;border:0;color:inherit;font:inherit;padding:0;text-decoration:underline dotted;cursor:pointer}
+.psd{background:rgba(255,255,255,.06);border-radius:0.5rem;padding:0.3rem 0.5rem}
+.psd small{color:var(--mu)}
+/* v0.27.61 latar peta abu-abu gelap (bukan hitam) saat kepingan belum tergambar */
+#v-lintasan .leaflet-container,#map.leaflet-container{background:#2b3238}
