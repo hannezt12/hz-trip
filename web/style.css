@@ -1408,3 +1408,5 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .psd small{color:var(--mu)}
 /* v0.27.61 latar peta abu-abu gelap (bukan hitam) saat kepingan belum tergambar */
 #v-lintasan .leaflet-container,#map.leaflet-container{background:#2b3238}
+#lkCard .psb{display:inline-block;min-height:2.75rem;line-height:2.75rem;padding:0 0.75rem;margin:-0.75rem -0.5rem;touch-action:manipulation;-webkit-tap-highlight-color:rgba(255,255,255,.2);position:relative;z-index:1}
+#lkCard .psd{margin-top:0.9rem}
