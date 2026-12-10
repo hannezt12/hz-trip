@@ -1413,3 +1413,5 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .spk{position:absolute;right:0.25rem;bottom:0.9rem;width:2.5rem;height:2.5rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;border:2px solid #4a5358;color:#4a5358;padding:0;z-index:2;-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
 .spk.on{border-color:#00D4FF;color:#00D4FF;box-shadow:0 0 10px #00D4FF99,inset 0 0 6px #00D4FF55}
 .spk i{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:0.6875rem;font-weight:700;line-height:1.2;color:var(--tx2)}
+#pbSnd{display:inline-flex;align-items:center;justify-content:center;min-width:2.5rem;padding:0 0.5rem}
+#pbSnd.on{border-color:#00D4FF;color:#00D4FF}

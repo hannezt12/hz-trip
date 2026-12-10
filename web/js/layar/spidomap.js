@@ -305,6 +305,7 @@
   }
   function pbDraw(pan, dt) {
     var c = pbAt(HA.PB.pos);
+    HA.PB.v = c ? c.v : 0;
     if (!c) { $('pbSpd').textContent = '0'; $('pbClk').textContent = '--.--.--'; return; }
     var ll = [c.lat, c.lng], col = pbZone(c.v);
     if (c.h !== null) HA.PB.hd = c.h;
