@@ -855,6 +855,26 @@ public class HzTripPlugin extends Plugin {
         call.resolve(o);
     }
 
+    /** v0.27.66: peringatan batas kecepatan. on = nyala, kmh = batas (angka dasbor). */
+    @PluginMethod
+    public void setLimit(PluginCall call) {
+        Boolean on = call.getBoolean("on", false);
+        Integer kmh = call.getInt("kmh", 60);
+        Sched.p(getContext()).edit().putBoolean("limOn", on != null && on).putInt("lim", kmh == null ? 60 : Math.max(5, Math.min(200, kmh))).apply();
+        if (on != null && on) {
+            SpeedAlert.warm(getContext());
+        }
+        call.resolve();
+    }
+
+    /** Coba bunyi tanpa harus berkendara. */
+    @PluginMethod
+    public void speedAlertTest(PluginCall call) {
+        SpeedAlert.warm(getContext());
+        SpeedAlert.play(getContext());
+        call.resolve();
+    }
+
     /** v0.27.65: tabel kalibrasi kecepatan "g20,g40,g60,g80" (kosong = GPS asli). */
     @PluginMethod
     public void setKal(PluginCall call) {

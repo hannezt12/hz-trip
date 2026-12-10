@@ -92,6 +92,8 @@
       testPopupSound: function () { return Promise.resolve(); },
       setSchedule: function (o) { sched = o; return Promise.resolve(st()); },
       setKal: function () { return Promise.resolve(); },
+      setLimit: function () { return Promise.resolve(); },
+      speedAlertTest: function () { return Promise.reject(new Error('mock')); },
       resumeAuto: function () { notif = false; return Promise.resolve(st()); },
       setPlaces: function (o) { window.__places = o.places; return Promise.resolve(st()); },
       walkStart: function () { window.__walk = []; window.__walkPush = function (la, lo, ac) { window.__walk.push(Date.now() + ',' + la + ',' + lo + ',' + ac); }; return Promise.resolve(); },

@@ -175,6 +175,9 @@ public class TripService extends Service {
         }
         createChannel();
         loadAnchor();
+        if (Sched.p(this).getBoolean("limOn", false)) {
+            SpeedAlert.warm(this);
+        }
     }
 
     @Override
@@ -824,6 +827,34 @@ public class TripService extends Service {
         }
     };
 
+    // ================= peringatan batas kecepatan (v0.27.66) =================
+
+    private boolean overWas = false;
+    private long lastOverAlert = 0L;
+
+    /** Seketika begitu satu titik akurat melewati batas (angka dasbor dibulatkan seperti di layar). Ulang bila sempat turun, atau tiap 30 detik. */
+    private void checkLimit(double dashKmh, float acc) {
+        android.content.SharedPreferences sp = Sched.p(this);
+        if (!sp.getBoolean("limOn", false)) {
+            overWas = false;
+            return;
+        }
+        if (acc > 30f) {
+            return;
+        }
+        int lim = sp.getInt("lim", 60);
+        if (Math.round(dashKmh) > lim) {
+            long now = System.currentTimeMillis();
+            if (!overWas || now - lastOverAlert >= 30000L) {
+                overWas = true;
+                lastOverAlert = now;
+                SpeedAlert.play(this);
+            }
+        } else {
+            overWas = false;
+        }
+    }
+
     // ================= titik GPS =================
 
     private void handleFix(Location loc) {
@@ -951,6 +982,7 @@ public class TripService extends Service {
                 toRekam();
             }
         } else if (mode == M_REKAM) {
+            checkLimit(speedD * 3.6, acc);
             // v0.15.1: otomatis menyimpan titik hanya saat bergerak (> 8 km/j) dan 30 detik setelahnya; manual selalu menyimpan.
             if (manual || kmh >= START_KMH) {
                 lastGoT = t;
