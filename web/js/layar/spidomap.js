@@ -303,6 +303,7 @@
     }
     return { h: gap ? null : hd, lat: p.lat + (q.lat - p.lat) * f, lng: p.lng + (q.lng - p.lng) * f, v: gap ? 0 : p.v + (q.v - p.v) * f, t: gap ? p.t : p.t + (q.t - p.t) * f };
   }
+  HA.PB.at = function (pos) { return pbAt(pos); };
   function pbDraw(pan, dt) {
     var c = pbAt(HA.PB.pos);
     HA.PB.v = c ? c.v : 0;
@@ -334,8 +335,9 @@
   }
   function pbTick(ts) {
     if (!HA.PB.playing) return;
-    var dt = HA.PB.last ? Math.min(100, ts - HA.PB.last) : 16; HA.PB.last = ts;
+    var dt = HA.PB.last ? Math.min(500, ts - HA.PB.last) : 16; HA.PB.last = ts;
     HA.PB.pos += dt * HA.PB.mult;
+    HA.PB.wall = performance.now(); HA.PB.posW = HA.PB.pos;   // suara membaca posisi ini (tidak bergantung beratnya penggambaran)
     if (HA.PB.pos >= HA.PB.len) { HA.PB.pos = HA.PB.len; pbPlay(false); pbDraw(true, dt); return; }
     pbDraw(true, dt);
     HA.PB.raf = requestAnimationFrame(pbTick);
@@ -389,15 +391,14 @@
     if (HA.map) setTimeout(function () { HA.map.invalidateSize(); }, 50);
   }
   function pbSyncUi() {
-    document.querySelectorAll('#pbMult button').forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-m') === HA.PB.mult); });
+    $('pbMult').textContent = '×' + HA.PB.mult;
     $('pbFol').classList.toggle('on', HA.PB.follow);
-    $('pbFol').textContent = HA.PB.follow ? 'Ikuti: ya' : 'Ikuti: tidak';
   }
   function pbInit() {
     $('pbX').onclick = pbClose;
     $('pbPlay').onclick = function () { pbPlay(!HA.PB.playing); };
     $('pbSl').oninput = function () { HA.PB.pos = HA.PB.len * (+this.value) / 1000; HA.PB.snap = true; pbDraw(true); };
-    $('pbMult').onclick = function (e) { var m = e.target.getAttribute && e.target.getAttribute('data-m'); if (m) { HA.PB.mult = +m; pbSyncUi(); } };
+    $('pbMult').onclick = function () { HA.PB.mult = HA.PB.mult === 1 ? 10 : (HA.PB.mult === 10 ? 60 : 1); pbSyncUi(); };
     $('pbFol').onclick = function () { HA.PB.follow = !HA.PB.follow; pbSyncUi(); };
   }
   function openMapMenu() {

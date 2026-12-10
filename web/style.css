@@ -1415,3 +1415,4 @@ body.klPick #map .leaflet-interactive{pointer-events:none!important}
 .spk i{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:0.6875rem;font-weight:700;line-height:1.2;color:var(--tx2)}
 #pbSnd{display:inline-flex;align-items:center;justify-content:center;min-width:2.5rem;padding:0 0.5rem}
 #pbSnd.on{border-color:#00D4FF;color:#00D4FF}
+.pbr1{gap:0.5rem}.pbr1 .btn{flex:1;min-width:0;height:2.75rem;padding:0 0.25rem;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
