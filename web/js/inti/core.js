@@ -91,6 +91,7 @@
       clearPopupSound: function () { localStorage.removeItem('mock-popname'); return Promise.resolve(); },
       testPopupSound: function () { return Promise.resolve(); },
       setSchedule: function (o) { sched = o; return Promise.resolve(st()); },
+      setKal: function () { return Promise.resolve(); },
       resumeAuto: function () { notif = false; return Promise.resolve(st()); },
       setPlaces: function (o) { window.__places = o.places; return Promise.resolve(st()); },
       walkStart: function () { window.__walk = []; window.__walkPush = function (la, lo, ac) { window.__walk.push(Date.now() + ',' + la + ',' + lo + ',' + ac); }; return Promise.resolve(); },
@@ -183,7 +184,7 @@
     S.inPlaces = s.inPlaces || ''; S.popSnd = s.popupSound || 'alarm'; S.popName = s.popupName || ''; S.notif = !!s.notif; S.overlay = s.overlay !== false; S.actPerm = s.actPerm !== false; S.gpsOn = !!s.gpsOn; S.sigSensor = s.sigSensor !== false; S.lastT = s.lastT || 0;
     S.perm = s.permission !== false; S.bg = s.background !== false; S.battFree = !!s.batteryFree;
     if (S.mode !== 'rekam') S.live.t = 0;
-    else if (s.lastT) S.live = { v: s.lastV * 3.6, acc: s.lastAcc, t: S.live.t, count: s.count };
+    else if (s.lastT) S.live = { v: s.lastV * 3.6, g: S.live.g != null ? S.live.g : s.lastV * 3.6, acc: s.lastAcc, t: S.live.t, count: s.count };
     if (S.view === 'spido') renderSpido();
     if (S.view === 'set') renderSettings();
   }

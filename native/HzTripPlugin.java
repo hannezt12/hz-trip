@@ -98,12 +98,13 @@ public class HzTripPlugin extends Plugin {
         inst = this;
         TripService.listener = new TripService.Listener() {
             @Override
-            public void onFix(long t, double lat, double lng, float speedMs, float acc, int count) {
+            public void onFix(long t, double lat, double lng, float speedMs, float rawMs, float acc, int count) {
                 JSObject o = new JSObject();
                 o.put("t", t);
                 o.put("lat", lat);
                 o.put("lng", lng);
                 o.put("v", speedMs);
+                o.put("vr", rawMs);
                 o.put("acc", acc);
                 o.put("count", count);
                 notifyListeners("fix", o);
@@ -852,6 +853,14 @@ public class HzTripPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("data", f.exists() ? readFile(f) : "");
         call.resolve(o);
+    }
+
+    /** v0.27.65: tabel kalibrasi kecepatan "g20,g40,g60,g80" (kosong = GPS asli). */
+    @PluginMethod
+    public void setKal(PluginCall call) {
+        String kal = call.getString("kal", "");
+        Sched.p(getContext()).edit().putString("kal", kal == null ? "" : kal).apply();
+        call.resolve();
     }
 
     @PluginMethod

@@ -26,6 +26,47 @@ final class Sched {
     private Sched() {
     }
 
+    /** v0.27.65: kalibrasi kecepatan. "kal" = kecepatan GPS (km/j) saat dasbor menunjukkan 20,40,60,80; 0 = belum diisi. */
+    static double dash(Context c, double g) {
+        return dashOf(p(c).getString("kal", ""), g);
+    }
+
+    static double dashOf(String s, double g) {
+        if (s == null || s.length() == 0 || g <= 0) {
+            return g;
+        }
+        String[] a = s.split(",");
+        double[] gx = new double[5];
+        double[] dy = new double[5];
+        int n = 1;
+        for (int i = 0; i < a.length && i < 4; i++) {
+            double v;
+            try {
+                v = Double.parseDouble(a[i].trim());
+            } catch (Exception e) {
+                continue;
+            }
+            if (v > 0 && v > gx[n - 1]) {
+                gx[n] = v;
+                dy[n] = 20.0 * (i + 1);
+                n++;
+            }
+        }
+        if (n == 1) {
+            return g;
+        }
+        for (int i = 1; i < n; i++) {
+            if (g <= gx[i]) {
+                return dy[i - 1] + (g - gx[i - 1]) * (dy[i] - dy[i - 1]) / (gx[i] - gx[i - 1]);
+            }
+        }
+        double sl = (dy[n - 1] - dy[n - 2]) / (gx[n - 1] - gx[n - 2]);
+        if (sl < 0.5) {
+            sl = 1.0;
+        }
+        return dy[n - 1] + (g - gx[n - 1]) * sl;
+    }
+
     static SharedPreferences p(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }

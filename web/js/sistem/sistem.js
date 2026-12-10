@@ -281,11 +281,12 @@
     { k: 'jadwal', t: 'Jadwal dan rekam otomatis', s: function () { var x = (HA.schedOne && HA.schedOne()) || {}; return (S.settings.auto ? 'Otomatis aktif' : 'Otomatis mati') + ' · ' + (x['in'] && x.out ? x['in'].replace(':', '.') + '–' + x.out.replace(':', '.') + ' setiap hari' : 'jam kerja belum diisi'); } },
     { k: 'tempat', t: 'Tempat (pagar virtual)', s: function () { var n = (S.settings.places || []).length; return n ? n + ' tempat · app diam di dalamnya' : 'Belum ada tempat'; } },
     { k: 'latar', t: 'Perekaman latar belakang', s: function () { return native ? ((S.bg && S.battFree) ? 'Siap' : 'Perlu diatur') : 'Mode uji'; } },
+    { k: 'kal', t: 'Kalibrasi kecepatan', s: function () { return HA.kalSub ? HA.kalSub() : ''; } },
     { k: 'profil', t: 'Profil pengguna', s: function () { var q = HA.lok && HA.lok.prof(); return q ? q.pan + ' · ' + q.leng + ' · NIP ' + q.nip : 'Belum diisi · untuk berkas lokasi'; } },
     { g: '' },
     { k: 'data', t: 'Data', s: function () { var n = (S.ov.hidden || []).length; return (S.settings.lastBackup ? 'Cadangan ' + bkAge() + ' hari lalu' : 'Belum ada cadangan') + (n ? ' · ' + n + ' trip dihapus' : ''); } },
     { g: '' },
-    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.64'; } }
+    { k: 'tentang', t: 'Tentang', s: function () { return 'by Yohanes div2 · Versi 0.27.65'; } }
   ];
   // Versi simpanan master: pilih master dulu (bila lebih dari satu), lalu buka daftar versinya
   HA.vmPick = function () {
@@ -316,6 +317,7 @@
     if (key === 'data') { renderHidden(); renderBackupInfo(); renderThinInfo(); }
     if (key === 'jadwal' && HA.renderSched) HA.renderSched();
     if (key === 'latar') { syncStatus(); renderDiag(); }
+    if (key === 'kal' && HA.renderKal) HA.renderKal();
     if (key === 'tempat' && HA.renderTempat) HA.renderTempat();
     if (key === 'tampil') { applyTheme(); applyFont(); }
     renderSettings();

@@ -96,7 +96,7 @@ public class TripService extends Service {
     private static final Object DLOCK = new Object();
 
     public interface Listener {
-        void onFix(long t, double lat, double lng, float speedMs, float acc, int count);
+        void onFix(long t, double lat, double lng, float speedMs, float rawMs, float acc, int count);
         void onState();
     }
 
@@ -840,7 +840,9 @@ public class TripService extends Service {
         Location p0 = prev;
         prev = loc;
         double kmh = speed * 3.6;
-        String line = t + "," + String.format(Locale.US, "%.6f,%.6f,%.2f,%.0f,%d", loc.getLatitude(), loc.getLongitude(), speed, acc, manual ? 1 : 0);
+        // v0.27.65: yang dicatat dan ditampilkan = angka dasbor (kalibrasi); pemicu tetap memakai kecepatan GPS asli (kmh).
+        final float speedD = (float) (Sched.dash(this, kmh) / 3.6);
+        String line = t + "," + String.format(Locale.US, "%.6f,%.6f,%.2f,%.0f,%d", loc.getLatitude(), loc.getLongitude(), speedD, acc, manual ? 1 : 0);
 
         if (mode == M_CEK) {
             buffer.add(line);
@@ -994,11 +996,11 @@ public class TripService extends Service {
         }
         count++;
         lastT = t;
-        lastSpeed = speed;
+        lastSpeed = speedD;
         lastAcc = acc;
         Listener l = listener;
         if (l != null) {
-            l.onFix(t, loc.getLatitude(), loc.getLongitude(), speed, acc, count);
+            l.onFix(t, loc.getLatitude(), loc.getLongitude(), speedD, speed, acc, count);
         }
     }
 

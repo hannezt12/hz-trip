@@ -86,7 +86,7 @@
       else { b.className = 'recbtn start'; b.textContent = 'Mulai merekam (manual)'; }
     }
     var g = '';
-    if (rec) g = !S.live.t ? 'Menunggu sinyal GPS…' : 'GPS ±' + Math.round(S.live.acc) + ' m · ' + S.live.count + ' titik';
+    if (rec) g = !S.live.t ? 'Menunggu sinyal GPS…' : 'GPS ±' + Math.round(S.live.acc) + ' m · ' + S.live.count + ' titik' + (S.settings.showGps && HA.calOn && HA.calOn() && S.live.g != null ? ' · GPS asli ' + Math.round(S.live.g) + ' km/j' : '');
     putTxt('gpsLine', g);
     put('modeBox', modeHtml());
     put('modeBtns', modeBtnsHtml());
@@ -106,7 +106,10 @@
   }
   function onFix(f) {
     if (T.ymd(f.t) !== S.today) { S.today = T.ymd(f.t); S.todayPts = []; }
-    S.live = { v: f.v * 3.6, acc: f.acc, t: Date.now(), count: f.count };
+    // v0.27.65: v = angka dasbor (sudah dikalibrasi di Android), vr = GPS asli; mode uji: dihitung di sini
+    if (f.vr == null) { f.vr = f.v; f.v = HA.dash ? HA.dash(f.v * 3.6) / 3.6 : f.v; }
+    S.live = { v: f.v * 3.6, g: f.vr * 3.6, acc: f.acc, t: Date.now(), count: f.count };
+    if (HA.calFeed) HA.calFeed(f.vr * 3.6, f.acc);
     S.todayPts.push({ t: f.t, lat: f.lat, lng: f.lng, v: f.v * 3.6, acc: f.acc, m: 0 });
     if (f.count % 5 === 0 || !S.liveTrip) recomputeLive();
     if (HA.SP.active) spOnFix(f);
