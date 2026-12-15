@@ -557,6 +557,7 @@
       '<div id="shP"><div class="h" style="margin-top:10px">SEKELILING BLOK DI PDF</div><div class="seg" id="shB">' + [10, 15, 20].map(function (v) { return '<button data-v="' + v + '"' + (HA.tandaBufM() === v ? ' class="on"' : '') + '>' + v + ' m</button>'; }).join('') + '</div>' +
       '<div class="plist" style="margin-top:8px"><label><input type="checkbox" id="shN"' + (SH.nama ? ' checked' : '') + '> Nama tanda</label><label><input type="checkbox" id="shV"' + (SH.nilai ? ' checked' : '') + '> Nilai (ha atau meter)</label></div>' +
       '<div class="h" style="margin-top:10px">UKURAN TEKS</div><div class="seg" id="shS">' + [['a', 'Otomatis'], ['s', 'Kecil'], ['m', 'Sedang'], ['l', 'Besar']].map(function (o) { return '<button data-v="' + o[0] + '"' + (SH.fs === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div></div>' +
+      '<div id="shLs" style="display:none"><div class="h" style="margin-top:10px">LUAS BLOK (HA), BOLEH DIISI MANUAL</div><div class="muted" style="margin-bottom:4px">Kosong = luas dari gambar blok. Isian dipakai sebagai luas_ha di GeoJSON.</div>' + list.map(function (b, i) { var a = HzBlok.areaHa(b.pts).toFixed(3).replace('.', ','); return '<div class="row" style="gap:8px;align-items:center;margin-top:6px"><span style="flex:1;min-width:0"><b>Blok ' + esc(String(b.name)) + '</b></span><input type="text" inputmode="decimal" data-ls="' + i + '" placeholder="' + a + '" aria-label="Luas blok ' + esc(String(b.name)) + ' (ha)" style="width:7.5rem;text-align:right"></div>'; }).join('') + '</div>' +
       '<div class="muted" id="shK" style="margin-top:10px;display:none">KML berisi batas blok dan tanda persis di dalam blok, tanpa tambahan sekeliling.</div>' +
       '<button class="btn" id="shPv" style="width:100%;margin-top:12px">Preview layar penuh</button><button class="btn pri" id="shGo" style="width:100%;margin-top:8px;height:52px"><svg class="shI" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.6M8.2 13.2l7.6 4.6"/></svg>Kirim</button><button class="btn" id="shX2" style="width:100%;margin-top:8px">Tutup</button></div>');
     var S2 = false, detK = null;
@@ -616,7 +617,7 @@
         };
       });
     }
-    function sync() { $('shLt').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shEd').querySelector('#shP').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shK').style.display = SH.fmt !== 'pdf' ? '' : 'none'; $('shK').textContent = SH.fmt === 'geojson' ? 'GeoJSON berisi batas blok dan semua tanda yang dipilih (titik, garis, area) lengkap dengan keterangan: kategori, sub, tanggal, waktu, catatan, luas atau panjang.' : 'KML berisi batas blok dan tanda persis di dalam blok, tanpa tambahan sekeliling.'; $('shRw').style.display = SH.fmt === 'pdf' ? 'block' : 'none'; $('shPv').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shPvw').style.display = $('shHint').style.display = SH.fmt === 'pdf' ? '' : 'none'; if (SH.fmt !== 'pdf') $('shEd').style.display = 'none'; }
+    function sync() { $('shLt').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shEd').querySelector('#shP').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shK').style.display = SH.fmt !== 'pdf' ? '' : 'none'; $('shLs').style.display = SH.fmt === 'geojson' ? '' : 'none'; $('shK').textContent = SH.fmt === 'geojson' ? 'GeoJSON berisi batas blok dan semua tanda yang dipilih (titik, garis, area) lengkap dengan keterangan: kategori, sub, tanggal, waktu, catatan, luas atau panjang.' : 'KML berisi batas blok dan tanda persis di dalam blok, tanpa tambahan sekeliling.'; $('shRw').style.display = SH.fmt === 'pdf' ? 'block' : 'none'; $('shPv').style.display = SH.fmt === 'pdf' ? '' : 'none'; $('shPvw').style.display = $('shHint').style.display = SH.fmt === 'pdf' ? '' : 'none'; if (SH.fmt !== 'pdf') $('shEd').style.display = 'none'; }
     seg('shF', function (v) { SH.fmt = v; sync(); warn(); thumb(); });
     seg('shB', function (v) { S.settings.tdBuf = +v; HA.saveSettings(); warned = false; warn(); thumb(); });
     seg('shS', function (v) { SH.fs = v; thumb(); });
@@ -692,11 +693,20 @@
       return tf ? kml.replace('</Document>', tf + '</Document>') : kml;
     }
     function objBox() { var s = 90, w = 180, n = -90, e = -180, pd = 0.0004; list.forEach(function (b) { b.pts.forEach(function (p) { if (p[0] < s) s = p[0]; if (p[0] > n) n = p[0]; if (p[1] < w) w = p[1]; if (p[1] > e) e = p[1]; }); }); return [s - pd, w - pd, n + pd, e + pd]; }
+    // luas manual per blok (ha); kosong = null; tidak valid = NaN
+    function manHa(i) {
+      var el = document.querySelector('#shLs input[data-ls="' + i + '"]'); if (!el) return null;
+      var t = String(el.value || '').trim().replace(/\s/g, ''); if (!t) return null;
+      var v = /^\d+([.,]\d+)?$/.test(t) ? parseFloat(t.replace(',', '.')) : NaN;
+      return v > 0 && v <= 99999 ? +v.toFixed(3) : NaN;
+    }
     function geoText() {
       grab(); var feats = [];
       list.forEach(function (b) {
         var rg = b.pts.map(function (p) { return [+(+p[1]).toFixed(7), +(+p[0]).toFixed(7)]; }); rg.push(rg[0]);
-        feats.push({ type: 'Feature', properties: { jenis: 'batas_blok', blok: String(b.name), luas_ha: +HzBlok.areaHa(b.pts).toFixed(3) }, geometry: { type: 'Polygon', coordinates: [rg] } });
+        var bpr = { jenis: 'batas_blok', blok: String(b.name), luas_ha: +HzBlok.areaHa(b.pts).toFixed(3) }, mh = manHa(list.indexOf(b));
+        if (mh != null && mh !== bpr.luas_ha) { bpr.luas_hitung_ha = bpr.luas_ha; bpr.luas_ha = mh; bpr.luas_manual = true; }
+        feats.push({ type: 'Feature', properties: bpr, geometry: { type: 'Polygon', coordinates: [rg] } });
         pitems(b).forEach(function (it) {
           if (!it.pts || !it.pts.length) return;
           var inf = HA.tandaCatInfo(it), st = HA.tandaStat(it) || {}, cc = it.pts.map(function (p) { return [+(+p[1]).toFixed(7), +(+p[0]).toFixed(7)]; });
@@ -716,7 +726,10 @@
     $('shPv').onclick = function () { if (noCat()) { toast('Centang minimal satu kategori dan tanggal, atau tanda titik'); return; } var bt = $('shPv'); bt.disabled = true; pdfBytes().then(function (b) { bt.disabled = false; HA.pdfPreview(b, function () { HA.saveFile(fname('pdf', true), btoa(b), 'application/pdf'); }); }).catch(function () { bt.disabled = false; toast('Gagal menyusun PDF'); }); };
     $('shGo').onclick = function () {
       if (noCat()) { toast('Centang minimal satu kategori dan tanggal, atau tanda titik'); return; }
-      if (SH.fmt === 'geojson') { HA.saveFile(fname('geojson', true), HA.textB64(geoText()), 'application/geo+json'); return; }
+      if (SH.fmt === 'geojson') {
+        for (var li = 0; li < list.length; li++) { var mv = manHa(li); if (mv !== mv) { toast('Luas blok ' + list[li].name + ' tidak valid. Isi angka ha, contoh 12,5'); var bad = document.querySelector('#shLs input[data-ls="' + li + '"]'); if (bad) bad.focus(); return; } }
+        HA.saveFile(fname('geojson', true), HA.textB64(geoText()), 'application/geo+json'); return;
+      }
       if (SH.fmt !== 'pdf') { HA.saveFile(fname('kml', true), HA.textB64(kmlText()), 'application/vnd.google-earth.kml+xml'); return; }
       if (miss.length && !warned && SH.latar !== 'sk') { warned = true; toast('Citra belum lengkap. Unduh dulu, atau ketuk Bagikan lagi untuk lanjut'); return; }
       var bt = $('shGo'); bt.disabled = true; bt.textContent = 'Menyusun PDF…';
