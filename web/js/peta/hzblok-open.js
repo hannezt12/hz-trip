@@ -1,4 +1,4 @@
-/* HZ Trip v0.16.5 - Bagikan data blok sebagai Zip (.hzblok di dalamnya) dan buka .hzblok dari luar aplikasi (kartu Simpan/Batal) */
+/* HZ Trip v0.27.71 - Bagikan data blok sebagai Zip (.hztrip terenkripsi di dalamnya, berlaku hanya pada jam ekspor) dan buka dari luar aplikasi (kartu Simpan/Batal) */
 (function () {
   'use strict';
   var HA = window.HzApp;
@@ -50,18 +50,59 @@
     }
     return Promise.resolve(null);
   };
-  // ---- ekspor: Zip berisi .hzblok
+  // ---- enkripsi .hztrip: AES-256-GCM, kunci per jam dari HKDF-SHA256(kunci induk), isi di-gzip dulu
+  var MK = 'fe63dbcc65555f8c992dc2878110277724fc0330536055745712277a1003a97b', MSG_EXP = 'File sudah kedaluwarsa. Pakai file terbaru dari HZ Trip.';
+  function hexU8(h) { var u = new Uint8Array(h.length / 2), i; for (i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16); return u; }
+  function hourNo() { return Math.floor(Date.now() / 3600000); }
+  function hourKey(hn) {
+    return crypto.subtle.importKey('raw', hexU8(MK), 'HKDF', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: u8str('HZTRIP-BLOK-v1'), info: u8str('hour:' + hn) }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function gzip(u8, comp) {
+    var S = comp ? CompressionStream : DecompressionStream;
+    return new Response(new Blob([u8]).stream().pipeThrough(new S('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  // json -> bytes .hztrip: 'HZT' 0x01 flag(0/1 gzip) IV(12) ciphertext+tag(16)
+  HA.hztripPack = function (json) {
+    var hn = hourNo(), can = typeof CompressionStream !== 'undefined', p = u8str(json);
+    return (can ? gzip(p, true) : Promise.resolve(p)).then(function (data) {
+      var hdr = new Uint8Array([0x48, 0x5A, 0x54, 1, can ? 1 : 0]), iv = crypto.getRandomValues(new Uint8Array(12));
+      return hourKey(hn).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: hdr }, k, data); }).then(function (ct) {
+        var o = new Uint8Array(17 + ct.byteLength); o.set(hdr, 0); o.set(iv, 5); o.set(new Uint8Array(ct), 17); return o;
+      });
+    });
+  };
+  function expErr(m) { var e = new Error(m || MSG_EXP); e.exp = true; return e; }
+  // bytes .hztrip -> objek data (hanya berhasil pada jam ekspor yang sama)
+  HA.hztripUnpack = function (u8) {
+    if (u8.length < 34 || u8[0] !== 0x48 || u8[1] !== 0x5A || u8[2] !== 0x54) return Promise.reject(expErr());
+    if (u8[3] !== 1) return Promise.reject(expErr('Berkas dari versi HZ Trip yang lebih baru. Perbarui aplikasi.'));
+    var hdr = u8.slice(0, 5), iv = u8.slice(5, 17), ct = u8.slice(17);
+    return hourKey(hourNo()).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: hdr }, k, ct); })
+      .then(function (b) { return new Uint8Array(b); }, function () { throw expErr(); })
+      .then(function (b) { return hdr[4] === 1 ? gzip(b, false) : b; })
+      .then(function (b) { return JSON.parse(new TextDecoder().decode(b)); });
+  };
+  // ---- ekspor: Zip berisi .hztrip terenkripsi
   HA.saveHzBlokZip = function (baseName, json) {
-    var z = HA.zipStore([{ name: baseName + '.hzblok', data: u8str(json) }]);
-    return HA.saveFile(baseName + '.zip', u8b64(z), 'application/zip');
+    var left = 60 - new Date().getUTCMinutes();
+    return HA.hztripPack(json).then(function (pk) {
+      var z = HA.zipStore([{ name: baseName + '.hztrip', data: pk }]);
+      if (left <= 3) HA.toast('Berlaku ' + left + ' menit lagi, kirim segera');
+      return HA.saveFile(baseName + '.zip', u8b64(z), 'application/zip');
+    }).catch(function () { HA.toast('Gagal menyusun berkas'); });
   };
   // ---- buka: bytes (hzblok json atau zip) -> kartu Simpan/Batal
   function b64u8(b64) { var s = atob(b64), u = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function isOld(b) { return /"hzblok"\s*:/.test(new TextDecoder().decode(b.subarray(0, 400))); }
   HA.hzblokOpen = function (u8, name) {
     var isZip = u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4B;
-    return (isZip ? HA.zipRead(u8, /\.hzblok$/i) : Promise.resolve(u8)).then(function (b) {
-      if (!b) throw new Error('Tidak ada berkas .hzblok di dalamnya');
-      var d; try { d = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Bukan berkas data blok'); }
+    return (isZip ? HA.zipRead(u8, /\.hztrip$/i).then(function (b) { return b || HA.zipRead(u8, /\.hzblok$/i).then(function (o) { if (o) throw expErr(); return null; }); }) : Promise.resolve(u8)).then(function (b) {
+      if (!b) throw new Error('Tidak ada berkas .hztrip di dalamnya');
+      if (b[0] !== 0x48 && isOld(b)) throw expErr();
+      return HA.hztripUnpack(b);
+    }).then(function (d) {
       if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw new Error('Bukan berkas data blok HZ Trip');
       var pv = HA.previewHzBlok(d);
       HA.openSheet('<div class="grab"></div><div class="st">DATA BLOK DITERIMA</div>' +
@@ -69,17 +110,17 @@
         '<div class="row" style="gap:8px;margin-top:12px"><button class="btn" id="hoX" style="flex:1">Batal</button><button class="btn pri" id="hoY" style="flex:1"' + (pv.added || pv.master ? '' : ' disabled') + '>Simpan</button></div>');
       $('hoX').onclick = function () { HA.closeSheet(); };
       $('hoY').onclick = function () { var r = HA.restoreHzBlok(d); HA.closeSheet(); HA.toast(r.added + ' blok baru' + (r.skipped ? ', ' + r.skipped + ' dilewati' : '') + (r.master ? ', master ditambahkan' : '')); };
-    }).catch(function (e) { HA.toast('Gagal membuka: ' + (e && e.message || e)); });
+    }).catch(function (e) { HA.toast(e && e.exp ? e.message : 'Gagal membuka: ' + (e && e.message || e)); });
   };
   // pintu masuk berkas dari luar: .hzblok / zip data blok, atau berkas peta (KML, KMZ, GPX, GeoJSON)
   HA.openIncoming = function (name, u8) {
     var ext = (/\.([a-z0-9]+)$/i.exec(name || '') || [])[1] || '', lc = ext.toLowerCase();
-    if (lc === 'hzblok') return HA.hzblokOpen(u8, name);
+    if (lc === 'hzblok' || lc === 'hztrip') return HA.hzblokOpen(u8, name);
     if (lc === 'kml' || lc === 'kmz' || lc === 'gpx' || lc === 'geojson') return HA.layImport(name, u8);
     var isZip = u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4B;
-    if (isZip) return HA.zipRead(u8, /\.hzblok$/i).then(function (b) { return b ? HA.hzblokOpen(u8, name) : HA.layImport(name, u8); });
+    if (isZip) return HA.zipRead(u8, /\.(hztrip|hzblok)$/i).then(function (b) { return b ? HA.hzblokOpen(u8, name) : HA.layImport(name, u8); });
     var head = new TextDecoder().decode(u8.subarray(0, 400));
-    if (/"hzblok"\s*:/.test(head)) return HA.hzblokOpen(u8, name);
+    if (/"hzblok"\s*:/.test(head) || (u8[0] === 0x48 && u8[1] === 0x5A && u8[2] === 0x54)) return HA.hzblokOpen(u8, name);
     return HA.layImport(name, u8);
   };
   HA.hzblokOpenB64 = function (name, b64) { return HA.openIncoming(name, b64u8(b64)); };
